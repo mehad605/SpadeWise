@@ -7,7 +7,7 @@ An offline-first Android app (Kotlin + Jetpack Compose) that teaches **Call Brid
 ## Key Features
 
 - **Configurable Call Bridge Engine (`:engine`)**: Immutable `RuleSet` supporting **2–6 players**, random out-of-play card removal (`52 % n`), permanent Spades trump, directional play (clockwise / anticlockwise), independent under/over tolerance windows (`[call, call + overTol]`), optional redeals, toggleable play constraints (follow suit, must trump when void, must beat current winner), and first-to-X or best-of-N scoring. Fully seedable and byte-for-byte deterministic.
-- **Mathematically Sound Tutor AI (`:tutor`)**: Belief-state tracking (proven voids, must-beat rank caps, removed cards, multi-round opponent profiling), bitmask PIMC search under mixed opponent policies (`FastPlayout`), expected-score call optimization, and a formal **`ClaimsEngine`** that guarantees **0 false `"guaranteed"` claims** (e.g. `A♥` is never claimed guaranteed while unseen Spades remain).
+- **Mathematically Sound Tutor AI (`:tutor`)**: Belief-state tracking (proven voids, must-beat rank caps, removed cards, multi-round & online in-round opponent profiling), bitmask PIMC search under mixed opponent policies (`FastPlayout`), exact 6-card bitmask best-response `EndgameSolver`, an offline-trained `~10 KB` call-conditioned residual calibration & bid-EV MLP (`SelfPlayBidModel`), and a formal **`ClaimsEngine`** that guarantees **0 false `"guaranteed"` claims** (e.g. `A♥` is never claimed guaranteed while unseen Spades remain).
 - **Structured Explanations & Teaching Modes (`:explain`, `:app`)**:
   - **Per-seat control**: Human, AI-Opponent, or *Tutor plays my hand* (switchable mid-game).
   - **Coach Mode**: Highlights the Tutor's recommended call/card with live EV deltas.

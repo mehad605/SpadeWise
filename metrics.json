@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-11-29T04:43:42.041632+00:00",
+  "timestamp_utc": "2026-11-29T04:55:43.611109+00:00",
   "all_hard_gates_pass": true,
   "score": 84.75,
   "raw_score_if_gates_pass": 84.75,
@@ -61,8 +61,8 @@
     "g3_false_guaranteed": 0,
     "g3_ece": 0.00632,
     "explanation_pass_rate": 1.0,
-    "ai_decision_p50_ms": 2.196,
-    "ai_decision_p95_ms": 7.008,
+    "ai_decision_p50_ms": 2.098,
+    "ai_decision_p95_ms": 6.691,
     "arm64_apk_mb": 1.187,
     "universal_apk_mb": 1.28,
     "aab_mb": 2.895,

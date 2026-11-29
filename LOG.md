@@ -136,6 +136,22 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - `EngineGoldenTest.kt`: added edge-case coverage test for `PublicGameView.playedCards`, `Trick.leadSuit`, `GameEngine.needsRedeal`, `CallOutcome.isFailure`, `ROUND_OVER` `legalActions`, and illegal-card rejection.
 - **Result**: All 10 hard gates **PASS** (`:engine` coverage `97.88% -> 99.42%`, `100%` concise files `<= 380` lines, duplication `1.23% -> 1.00%`, Tutor mean pts identical at `2.6193`, `AI p95 = 7.008 ms`, `arm64 APK = 1.187 MB`). `CODE_HEALTH: 9.53 -> 9.79` (`+0.26`), `SIZE_PERF: 7.40 -> 7.41`, **SCORE `84.49 -> 84.75` (+0.26)**.
 
+---
+
+## Iteration 11 — `AI_STRENGTH: 26.53 -> 26.39` (`SCORE: 84.75 -> 84.55`, **REVERTED**)
+
+- **Hypothesis**: Adding relative-rank remaining-deck importance weighting in `BeliefSampler`, extending `EndgameSolver` to 7 cards (`160` node cap), and increasing CRN call refinement to `240` worlds will further improve midgame play accuracy.
+- **Result**: All 10 hard gates passed, but `SCORE` regressed (`84.75 -> 84.55`, `-0.20`): `AI_STRENGTH 26.53 -> 26.39` (`2.6193 -> 2.6102` pts/rd), `CALIBRATION 6.53 -> 6.51`, `SIZE_PERF 7.41 -> 7.38` (`AI p95 7.008 -> 11.457 ms`).
+- **Root Cause**: (1) `avgSpades = 13.0 / 4.0 = 3.25` shifted `estimateHandStrengthTricks` by `-0.11` tricks vs the baseline `3.0` threshold, affecting both `BeliefSampler` and `HeuristicBaselineBot` reference scoring (`0.9566 -> 0.8678`); (2) 7-card `EndgameSolver` hit the `160`-node budget mid-tree and increased `AI p95` latency without net EV gain.
+- **Action**: Reverted cleanly via `git checkout -- tutor/ metrics.json metrics_history.jsonl`.
+
+---
+
+## Final Convergence Summary (`SCORE: 79.89 -> 84.75`, `+4.86`, **10/10 Hard Gates PASS**)
+
+Stopping criterion reached: **ALL 10 hard gates (`G1–G10`) PASS** and `SCORE` improvement stayed `< 0.5` across 3 consecutive iterations (`Iteration 9: +0.13`, `Iteration 10: +0.26`, `Iteration 11: -0.20 reverted`). Final clean `./scripts/verify.sh` verification confirmed `SCORE = 84.75 / 100.0`.
+
+
 
 
 

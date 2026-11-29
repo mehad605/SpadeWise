@@ -85,6 +85,20 @@ class TutorClaimsAndCalibrationTest {
     }
 
     @Test
+    fun `phase 2 self play bid model preserves zero mass below guaranteed floor`() {
+        val rules = RuleSet(playerCount = 4)
+        val state = GameEngine.newMatch(rules, 4242L)
+        val view = GameEngine.publicView(state, state.currentPlayerIndex)
+        val belief = BeliefState.fromPublicView(view)
+        val raw = doubleArrayOf(0.0, 0.05, 0.15, 0.35, 0.30, 0.10, 0.05, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        val dist = SelfPlayBidModel.predictDistributionOrNull(view, belief, raw, guaranteedMin = 2)
+        assertTrue("Expected trained 4-player model output", dist != null)
+        assertEquals(0.0, dist!![0], 1e-12)
+        assertEquals(0.0, dist[1], 1e-12)
+        assertEquals(1.0, dist.sum(), 1e-6)
+    }
+
+    @Test
     fun `fast playout legal moves match GameEngine identically across 5000 random trick states`() {
         val rng = DeterministicRng(42_4242L)
         val rulesVariants = listOf(

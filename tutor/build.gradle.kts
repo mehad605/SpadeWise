@@ -23,4 +23,6 @@ dependencies {
 
 tasks.test {
     maxHeapSize = "2048m"
+    systemProperty("spadewise.exportSelfPlay", System.getProperty("spadewise.exportSelfPlay") ?: "false")
+    systemProperty("spadewise.exportPath", System.getProperty("spadewise.exportPath") ?: "")
 }

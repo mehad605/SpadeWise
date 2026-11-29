@@ -1,8 +1,8 @@
 {
-  "timestamp_utc": "2026-11-29T02:51:02.816159+00:00",
+  "timestamp_utc": "2026-11-29T03:12:31.575460+00:00",
   "all_hard_gates_pass": true,
-  "score": 80.99,
-  "raw_score_if_gates_pass": 80.99,
+  "score": 81.44,
+  "raw_score_if_gates_pass": 81.44,
   "hard_gates": {
     "G1_engine_correctness": true,
     "G2_determinism": true,
@@ -17,7 +17,7 @@
   },
   "components": {
     "AI_STRENGTH": {
-      "score": 24.59,
+      "score": 25.0,
       "max": 35.0
     },
     "EXPLANATION_QUALITY": {
@@ -25,7 +25,7 @@
       "max": 20.0
     },
     "CALIBRATION": {
-      "score": 6.51,
+      "score": 6.57,
       "max": 10.0
     },
     "SIZE_PERF": {
@@ -47,31 +47,31 @@
   },
   "details": {
     "engine_line_coverage": 0.9807,
-    "ai_tutor_mean_points": 2.4978,
+    "ai_tutor_mean_points": 2.5234,
     "ai_baseline_ref_mean_points": 0.9566,
     "ai_ref_band": [
       0.9566,
       3.15
     ],
-    "ai_make_rate": 0.9317,
-    "ai_bust_rate": 0.0683,
-    "ai_mean_call": 2.7178,
-    "calibration_brier_raw": 0.697,
-    "calibration_one_minus_brier": 0.6515,
+    "ai_make_rate": 0.9352,
+    "ai_bust_rate": 0.0648,
+    "ai_mean_call": 2.7288,
+    "calibration_brier_raw": 0.6869,
+    "calibration_one_minus_brier": 0.6566,
     "g3_false_guaranteed": 0,
     "g3_ece": 0.00632,
     "explanation_pass_rate": 1.0,
-    "ai_decision_p50_ms": 0.773,
-    "ai_decision_p95_ms": 2.76,
+    "ai_decision_p50_ms": 1.316,
+    "ai_decision_p95_ms": 3.772,
     "arm64_apk_mb": 1.171,
     "universal_apk_mb": 1.264,
-    "aab_mb": 2.875,
+    "aab_mb": 2.881,
     "cold_start_ms": 354.0,
     "frame_p95_ms": 4.05,
     "peak_heap_mb": 25.47,
     "device_perf_source": "android_emulator:warden_api30",
-    "code_concise_file_ratio": 0.7209,
-    "code_duplication_ratio": 0.0148,
+    "code_concise_file_ratio": 0.7333,
+    "code_duplication_ratio": 0.0174,
     "design_rubric_avg_10": 8.26,
     "ux_pass_rate": 1.0
   }

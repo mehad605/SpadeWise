@@ -21,8 +21,8 @@ import kotlin.math.roundToInt
  * Strictly adheres to the <= 300 ms time budget (default internal cap 160 ms).
  */
 class TutorEngine(
-    private val defaultCallRollouts: Int = 180,
-    private val defaultPlayWorlds: Int = 104,
+    private val defaultCallRollouts: Int = 220,
+    private val defaultPlayWorlds: Int = 160,
     private val defaultBudgetMs: Long = 160L,
 ) {
     /**
@@ -80,15 +80,22 @@ class TutorEngine(
             totalWeight += world.weight
         }
 
-        val distribution = TutorAnalytics.calibrateDistribution(
+        val normWeight = if (totalWeight > 0.0) totalWeight else 1.0
+        val rawProb = DoubleArray(handSize + 1) { k -> rawHistogram[k] / normWeight }
+        val distribution = SelfPlayBidModel.predictDistributionOrNull(
+            view = view,
+            belief = belief,
+            rawRolloutProb = rawProb,
+            guaranteedMin = guaranteed.guaranteedTricks,
+        ) ?: TutorAnalytics.calibrateDistribution(
             rawHistogram = rawHistogram,
             totalWeight = totalWeight,
             guaranteedMin = guaranteed.guaranteedTricks,
         )
         val expectedTricks = TutorAnalytics.expectedTricksOf(distribution)
 
-        // Refine EV for the top 3 candidate calls via call-conditioned rollouts so over-cap ducking
-        // behavior is accurately reflected when deciding between neighboring calls!
+        // Refine EV for the top 3 candidate calls via CRN call-conditioned rollouts (raw unsmoothed EV)
+        // blended lightly with the calibrated self-play NN EV to capture both skill-gap and ducking.
         val baseEvaluations = TutorAnalytics.buildCallEvaluations(view, distribution)
         val evaluations = refineTopCallEvaluations(
             view = view,
@@ -341,11 +348,16 @@ class TutorEngine(
         deadlineNs: Long,
         rng: DeterministicRng,
     ): List<CallEvaluation> {
-        val topCalls = baseEvaluations.sortedByDescending { it.expectedScore }.take(3).map { it.call }.toSet()
+        val baseByCall = baseEvaluations.associateBy { it.call }
+        val topCalls = baseEvaluations.sortedByDescending { it.expectedScore }.take(3).map { it.call }
         val n = view.ruleSet.playerCount
         val rules = view.ruleSet
         val zeroTricks = IntArray(n)
         val refineCount = minOf(worlds.size, CALL_REFINE_WORLDS)
+        val sharedPolicies = Array(refineCount) {
+            FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, rng)
+        }
+        val sharedSeeds = LongArray(refineCount) { rng.nextLong() }
         val refinedByCall = HashMap<Int, CallEvaluation>(topCalls.size)
 
         for (call in topCalls) {
@@ -355,7 +367,6 @@ class TutorEngine(
             var sumUnder = 0.0
             var sumOver = 0.0
             var sumW = 0.0
-            val callRng = rng.derive(call.toLong() * 7919L)
             for (wIdx in 0 until refineCount) {
                 val world = worlds[wIdx]
                 val targetCalls = IntArray(n) { seat ->
@@ -367,13 +378,12 @@ class TutorEngine(
                             .coerceIn(rules.minCall, rules.maxCall)
                     }
                 }
-                val policies = FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, callRng)
                 val tricks = FastPlayout.simulateRound(
                     ruleSet = rules,
                     initialHands = world.handMasks,
                     initialTricksWon = zeroTricks,
                     targetCalls = targetCalls,
-                    seatPolicies = policies,
+                    seatPolicies = sharedPolicies[wIdx],
                     currentSeatStart = view.roundLeaderIndex,
                     trickLeadSuitStart = -1,
                     trickWinCardStart = -1,
@@ -381,7 +391,7 @@ class TutorEngine(
                     trickPlaysCountStart = 0,
                     focusSeat = view.viewerIndex,
                     forcedFirstCardId = -1,
-                    rng = callRng,
+                    rng = DeterministicRng(sharedSeeds[wIdx]),
                 )
                 val w = world.weight
                 sumEv += rules.scoreRound(call, tricks) * w
@@ -391,9 +401,16 @@ class TutorEngine(
                 sumW += w
             }
             if (sumW > 0.0) {
+                val rawEv = sumEv / sumW
+                val nnBase = baseByCall[call]
+                val blendedEv = if (nnBase != null && rules.playerCount == 4) {
+                    0.80 * rawEv + 0.20 * nnBase.expectedScore
+                } else {
+                    rawEv
+                }
                 refinedByCall[call] = CallEvaluation(
                     call = call,
-                    expectedScore = TutorAnalytics.round2(sumEv / sumW),
+                    expectedScore = TutorAnalytics.round2(blendedEv),
                     makeProbability = (sumMake / sumW).coerceIn(0.0, 1.0),
                     bustUnderProbability = (sumUnder / sumW).coerceIn(0.0, 1.0),
                     bustOverProbability = (sumOver / sumW).coerceIn(0.0, 1.0),
@@ -422,22 +439,26 @@ class TutorEngine(
         val plays = view.currentTrick.plays
         val leadSuitOrd = plays.firstOrNull()?.card?.suit?.ordinal ?: -1
         val curWinPlay = if (plays.isNotEmpty()) GameEngine.determineTrickWinner(plays) else null
+        val sharedPolicies = Array(worlds.size) {
+            FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, rng)
+        }
+        val sharedSeeds = LongArray(worlds.size) { rng.nextLong() }
 
         for (candidate in candidates) {
             val (eval, dist) = evaluatePlayCandidate(
                 view = view,
                 belief = belief,
-                profiles = profiles,
                 guaranteed = guaranteed,
                 candidate = candidate,
                 worlds = worlds,
+                sharedPolicies = sharedPolicies,
+                sharedSeeds = sharedSeeds,
                 targetCalls = targetCalls,
                 tricksWonArr = tricksWonArr,
                 leadSuitOrd = leadSuitOrd,
                 curWinCardId = curWinPlay?.card?.id ?: -1,
                 curWinSeat = curWinPlay?.playerIndex ?: -1,
                 deadlineNs = deadlineNs,
-                candidateRng = rng.derive(candidate.id.toLong() + 17L),
             )
             evals += eval
             distByCard[candidate] = dist
@@ -449,19 +470,18 @@ class TutorEngine(
     private fun evaluatePlayCandidate(
         view: PublicGameView,
         belief: BeliefState,
-        profiles: OpponentProfileStore,
         guaranteed: GuaranteedTricksProof,
         candidate: Card,
         worlds: List<SampledWorld>,
+        sharedPolicies: Array<Array<BotPolicy>>,
+        sharedSeeds: LongArray,
         targetCalls: IntArray,
         tricksWonArr: IntArray,
         leadSuitOrd: Int,
         curWinCardId: Int,
         curWinSeat: Int,
         deadlineNs: Long,
-        candidateRng: DeterministicRng,
     ): Pair<CardEvaluation, DoubleArray> {
-        val n = view.ruleSet.playerCount
         val handSize = view.ruleSet.handSize
         val myCall = targetCalls[view.viewerIndex]
         val isGuaranteedWin = ClaimsEngine.isCardGuaranteedToWinCurrentTrick(belief, candidate)
@@ -474,13 +494,12 @@ class TutorEngine(
         for (wIdx in worlds.indices) {
             if (wIdx >= MIN_WORLDS_PER_MOVE && System.nanoTime() >= deadlineNs) break
             val world = worlds[wIdx]
-            val policies = FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, candidateRng)
             val simTricks = FastPlayout.simulateRound(
                 ruleSet = view.ruleSet,
                 initialHands = world.handMasks,
                 initialTricksWon = tricksWonArr,
                 targetCalls = targetCalls,
-                seatPolicies = policies,
+                seatPolicies = sharedPolicies[wIdx],
                 currentSeatStart = view.viewerIndex,
                 trickLeadSuitStart = leadSuitOrd,
                 trickWinCardStart = curWinCardId,
@@ -488,7 +507,7 @@ class TutorEngine(
                 trickPlaysCountStart = view.currentTrick.plays.size,
                 focusSeat = view.viewerIndex,
                 forcedFirstCardId = candidate.id,
-                rng = candidateRng,
+                rng = DeterministicRng(sharedSeeds[wIdx]),
             )
             val w = world.weight
             hist[simTricks.coerceIn(0, handSize)] += w
@@ -556,7 +575,7 @@ class TutorEngine(
     companion object {
         private const val NANOS_PER_MS: Long = 1_000_000L
         private const val MIN_ROLLOUTS: Int = 36
-        private const val CALL_REFINE_WORLDS: Int = 96
+        private const val CALL_REFINE_WORLDS: Int = 140
         private const val ENDGAME_EXACT_CARDS: Int = 5
         private const val MIN_WORLDS_PER_MOVE: Int = 16
         private const val TOP_CANDIDATES_COUNT: Int = 3

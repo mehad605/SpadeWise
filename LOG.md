@@ -38,3 +38,24 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - `FastPlayout.kt`: added proactive overtrick-trap avoidance (`tricksWon + forcedBossSpades > cap`), high-loser duck leads, and singleton-honor probe protection.
 - **Result**: All 10 hard gates **PASS** (`G3 = 0` false claims, `ECE = 0.00632`, `AI p95 = 2.76 ms <= 300 ms`). Tutor mean pts `2.4350 -> 2.4978` (+0.0628 pts/rd, make rate `92.49% -> 93.17%`), raw Brier `0.7170 -> 0.6970`, **SCORE `79.89 -> 80.99` (+1.10)**.
 
+---
+
+## Iteration 2 — `AI_STRENGTH: 24.59 -> 23.95` (`SCORE: 80.99 -> 80.33`, **REVERTED**)
+
+- **Hypothesis**: Adding Common Random Numbers (CRN), spade-lead conservation (`9♠` before `A♠`), passive non-honor leads, and feeding the smoothed call-conditioned distribution back into `CallEvaluation` would raise both `AI_STRENGTH` and `CALIBRATION`.
+- **Result**: All 10 hard gates passed, but `AI_STRENGTH` regressed (`2.4978 -> 2.4573`, SCORE `80.99 -> 80.33`).
+- **Root Cause**: (1) Applying 3-point kernel smoothing BEFORE scoring candidate calls smeared probability across the sharp `k = call - 1` bust cliff, causing systematic underbidding (`mean_call 2.7178 -> 2.7030`); (2) ducking `A♠` on mid-seat spade leads surrendered tempo/lead to opponents' `K♠`.
+- **Action**: Reverted cleanly via `git checkout -- tutor/ metrics.json metrics_history.jsonl` per ratchet discipline.
+
+---
+
+## Iteration 3 (Phase 2) — `AI_STRENGTH: 24.59 -> 25.00`, `CALIBRATION: 6.51 -> 6.57` (`SCORE: 80.99 -> 81.44`, **KEPT**)
+
+- **Hypothesis**: Training a compact (`6.5 KB`, `1,646` floats, `36 -> 32 ReLU -> 14 softmax`) residual self-play trick-distribution MLP on 12,000 disjoint self-play & mixed-policy rounds (seeds `50_000_000+`) will eliminate the `+0.094` tricks/rd skill-gap bias between fast playouts and full PIMC play, while Common Random Numbers (CRN) in `advisePlay` and raw-EV top-3 call refinement (`220/160` worlds) will reduce Monte Carlo comparison variance.
+- **Changes**:
+  - Added `SelfPlayBidModel.kt` + `SelfPlayBidWeights.kt` (~6.5 KB pure Kotlin weights, strict `P(k < guaranteedMin) = 0.0` guard) and unit test in `TutorClaimsAndCalibrationTest.kt`.
+  - Wired `SelfPlayBidModel` into `TutorEngine.adviseCall`, blended `0.80 * rawRefinedEv + 0.20 * nnEv`, and added CRN across candidate calls & candidate plays (`220/160` worlds).
+- **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.171 MB` unchanged, `AI p95 = 3.77 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts `2.4978 -> 2.5234` (make rate `93.17% -> 93.52%`, mean call `2.7178 -> 2.7288`), raw Brier `0.6970 -> 0.6869`, **SCORE `80.99 -> 81.44` (+0.45)**.
+
+
+

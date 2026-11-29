@@ -144,11 +144,6 @@ object MaterialShimmer {
         )
     }
 
-    /** Backwards-compatible scalar helper returning the current shimmer phase. */
-    @Composable
-    fun rememberShimmerPhase(skin: SkinDefinition, reduceMotion: Boolean, tiltOffset: Float = 0f): Float =
-        (rememberShimmerPhaseState(skin, reduceMotion, tiltOffset).value + tiltOffset * 0.35f) % 1f
-
     /** Creates a cached AGSL shader on API 33+, or `null` on older APIs. */
     @Composable
     fun rememberFoilShaderOrNull(): Any? = remember {
@@ -202,13 +197,6 @@ object MaterialShimmer {
                 size = size,
             )
         }
-    }
-
-    /** Draws the metallic foil / specular sheen onto a rounded card rectangle (convenience overload). */
-    fun DrawScope.drawFoilOverlay(skin: SkinDefinition, phase: Float, shaderHolder: Any?, cornerRadiusPx: Float) {
-        if (skin.material.shimmerIntensity <= 0.01f) return
-        val cached = buildCachedSweep(skin, size, cornerRadiusPx, shaderHolder)
-        drawCachedFoilOverlay(skin, phase, shaderHolder, cached)
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)

@@ -69,6 +69,21 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - Regenerated and visually audited all 8 deck and 40 app screenshots; updated `docs/design-rubric.json` (`8.26 -> 9.36` avg/10).
 - **Result**: All 10 hard gates **PASS** (`G5` zero faces, `G6` 0 hardcoded tokens, `arm64 APK = 1.171 MB`), **SCORE `81.44 -> 82.31` (+0.87)**.
 
+---
+
+## Iteration 5 (Mandatory Refactor & Dead-Code Cleanup) — `CODE_HEALTH: 8.83 -> 9.52` (`SCORE: 82.31 -> 83.01`, **KEPT**)
+
+- **Hypothesis**: Splitting every main Kotlin source file over 380 lines along clean architectural seams, removing unused `MaterialShimmer` overloads, and replacing repeated 6–8 parameter draw lists with value objects (`TessellationBox`, `CrestFrame`) will raise `CODE_HEALTH` while keeping runtime behavior, APK size, and all 10 hard gates identical.
+- **Changes**:
+  - `:engine`: extracted `RoundDealer.kt` from `GameEngine.kt` (`GameEngine.needsRedeal` delegates with zero API change).
+  - `:tutor`: extracted `TutorReviewer.kt`, `PlayEvaluator.kt`, and `PlayoutPolicies.kt` from `TutorEngine.kt` & `FastPlayout.kt`.
+  - `:explain`: extracted `GlossaryCatalog.kt` and `ExplanationSections.kt` from `ExplanationBuilder.kt`.
+  - `:skins`: split 4-skin files into 2-skin data modules (`CoreDeckSkins.kt`, `MinimalAndAutumnSkins.kt`, `ThemeDeckSkins.kt`, `GothicAndCyberSkins.kt`).
+  - `:cards`: removed dead `rememberShimmerPhase`/`drawFoilOverlay` overloads from `MaterialShimmer.kt`; extracted `CardFaceArtwork.kt`, `CourtEmblemShapes.kt`, and `CardBackPatterns.kt`; introduced `TessellationBox` and `CrestFrame` to remove duplicated signatures.
+  - `:app`: extracted `SetupRulePanels.kt`, `TableActionPanels.kt`, and `SessionQuizAndReview.kt` from `SetupScreen.kt`, `TableScreen.kt`, and `GameSessionController.kt`.
+- **Result**: All 10 hard gates **PASS** (`100%` of main `.kt` files `<= 380` lines vs `73.3%`, duplication `1.83% -> 1.33%`, `:engine` coverage `97.88%`, Tutor mean pts identical at `2.5234`, `arm64 APK = 1.171 MB`). `CODE_HEALTH: 8.83 -> 9.52` (`+0.69`), **SCORE `82.31 -> 83.01` (+0.70)**.
+
+
 
 
 

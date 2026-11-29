@@ -11,10 +11,10 @@ object SkinCatalog {
     val MatteNoirBlue: SkinDefinition get() = CoreDeckSkins.MatteNoirBlue
 
     /** 3. Black & Gold Minimal: oversized Swiss pips, negative space & satin champagne foil. */
-    val BlackGoldMinimal: SkinDefinition get() = CoreDeckSkins.BlackGoldMinimal
+    val BlackGoldMinimal: SkinDefinition get() = MinimalAndAutumnSkins.BlackGoldMinimal
 
     /** 4. Halloween (Autumn Lantern): wrought-iron charcoal, ember amber & briar leaf filigree. */
-    val Halloween: SkinDefinition get() = CoreDeckSkins.Halloween
+    val Halloween: SkinDefinition get() = MinimalAndAutumnSkins.Halloween
 
     /** 5. Christmas (Winter Holly): spruce velvet, cream embossed linen & crimson starburst. */
     val Christmas: SkinDefinition get() = ThemeDeckSkins.Christmas
@@ -23,8 +23,8 @@ object SkinCatalog {
     val Graveyard: SkinDefinition get() = ThemeDeckSkins.Graveyard
 
     /** 7. Gothic (Cathedral Gothic): onyx vellum, sterling lancet arches & oxblood tracery. */
-    val Gothic: SkinDefinition get() = ThemeDeckSkins.Gothic
+    val Gothic: SkinDefinition get() = GothicAndCyberSkins.Gothic
 
     /** 8. Cyberpunk (Neon Circuit): brushed carbon, electric cyan & chamfered PCB hex traces. */
-    val Cyberpunk: SkinDefinition get() = ThemeDeckSkins.Cyberpunk
+    val Cyberpunk: SkinDefinition get() = GothicAndCyberSkins.Cyberpunk
 }

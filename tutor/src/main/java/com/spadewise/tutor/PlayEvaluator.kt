@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 internal object PlayEvaluator {
     private const val CALL_REFINE_WORLDS: Int = 140
     private const val MIN_WORLDS_PER_MOVE: Int = 16
+    private const val ENDGAME_SOLVER_MAX_HAND: Int = 5
 
     @Suppress("LongParameterList")
     fun refineTopCallEvaluations(
@@ -85,7 +86,7 @@ internal object PlayEvaluator {
                 }
                 refinedByCall[call] = CallEvaluation(
                     call = call,
-                    expectedScore = TutorAnalytics.round2(blendedEv),
+                    expectedScore = TutorAnalytics.round4(blendedEv),
                     makeProbability = (sumMake / sumW).coerceIn(0.0, 1.0),
                     bustUnderProbability = (sumUnder / sumW).coerceIn(0.0, 1.0),
                     bustOverProbability = (sumOver / sumW).coerceIn(0.0, 1.0),
@@ -166,24 +167,43 @@ internal object PlayEvaluator {
         var sumWinTrick = 0.0
         var sumWeight = 0.0
 
+        val useExactEndgame = view.viewerHand.size <= ENDGAME_SOLVER_MAX_HAND
         for (wIdx in worlds.indices) {
             if (wIdx >= MIN_WORLDS_PER_MOVE && System.nanoTime() >= deadlineNs) break
             val world = worlds[wIdx]
-            val simTricks = FastPlayout.simulateRound(
-                ruleSet = view.ruleSet,
-                initialHands = world.handMasks,
-                initialTricksWon = tricksWonArr,
-                targetCalls = targetCalls,
-                seatPolicies = sharedPolicies[wIdx],
-                currentSeatStart = view.viewerIndex,
-                trickLeadSuitStart = leadSuitOrd,
-                trickWinCardStart = curWinCardId,
-                trickWinSeatStart = curWinSeat,
-                trickPlaysCountStart = view.currentTrick.plays.size,
-                focusSeat = view.viewerIndex,
-                forcedFirstCardId = candidate.id,
-                rng = DeterministicRng(sharedSeeds[wIdx]),
-            )
+            val simTricks = if (useExactEndgame) {
+                EndgameSolver.solveBestResponseTricks(
+                    ruleSet = view.ruleSet,
+                    initialHands = world.handMasks,
+                    initialTricksWon = tricksWonArr,
+                    targetCalls = targetCalls,
+                    seatPolicies = sharedPolicies[wIdx],
+                    currentSeatStart = view.viewerIndex,
+                    trickLeadSuitStart = leadSuitOrd,
+                    trickWinCardStart = curWinCardId,
+                    trickWinSeatStart = curWinSeat,
+                    trickPlaysCountStart = view.currentTrick.plays.size,
+                    focusSeat = view.viewerIndex,
+                    forcedFirstCardId = candidate.id,
+                    worldSeed = sharedSeeds[wIdx],
+                )
+            } else {
+                FastPlayout.simulateRound(
+                    ruleSet = view.ruleSet,
+                    initialHands = world.handMasks,
+                    initialTricksWon = tricksWonArr,
+                    targetCalls = targetCalls,
+                    seatPolicies = sharedPolicies[wIdx],
+                    currentSeatStart = view.viewerIndex,
+                    trickLeadSuitStart = leadSuitOrd,
+                    trickWinCardStart = curWinCardId,
+                    trickWinSeatStart = curWinSeat,
+                    trickPlaysCountStart = view.currentTrick.plays.size,
+                    focusSeat = view.viewerIndex,
+                    forcedFirstCardId = candidate.id,
+                    rng = DeterministicRng(sharedSeeds[wIdx]),
+                )
+            }
             val w = world.weight
             hist[simTricks.coerceIn(0, handSize)] += w
             sumScore += view.ruleSet.scoreRound(myCall, simTricks) * w
@@ -202,7 +222,7 @@ internal object PlayEvaluator {
         )
         val eval = CardEvaluation(
             card = candidate,
-            expectedScore = TutorAnalytics.round2(sumScore / normWeight),
+            expectedScore = TutorAnalytics.round4(sumScore / normWeight),
             expectedTotalTricks = TutorAnalytics.round2(sumTricks / normWeight),
             winCurrentTrickProbability = if (isGuaranteedWin) 1.0 else (sumWinTrick / normWeight).coerceIn(0.0, 1.0),
             isGuaranteedTrickWin = isGuaranteedWin,

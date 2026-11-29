@@ -83,6 +83,17 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - `:app`: extracted `SetupRulePanels.kt`, `TableActionPanels.kt`, and `SessionQuizAndReview.kt` from `SetupScreen.kt`, `TableScreen.kt`, and `GameSessionController.kt`.
 - **Result**: All 10 hard gates **PASS** (`100%` of main `.kt` files `<= 380` lines vs `73.3%`, duplication `1.83% -> 1.33%`, `:engine` coverage `97.88%`, Tutor mean pts identical at `2.5234`, `arm64 APK = 1.171 MB`). `CODE_HEALTH: 8.83 -> 9.52` (`+0.69`), **SCORE `82.31 -> 83.01` (+0.70)**.
 
+---
+
+## Iteration 6 — `AI_STRENGTH: 25.00 -> 25.10` (`SCORE: 83.01 -> 83.04`, **KEPT**)
+
+- **Hypothesis**: Replacing heuristic playouts in the final 5 tricks (`viewerHand.size <= 5`) with an exact bitmask best-response `EndgameSolver` (branching over strategically distinct Tutor moves while advancing deterministic opponent policies) and retaining 4-decimal EV precision before ranking calls/cards will discover exact endplays, tenace timing, and overtrick-trap exits.
+- **Changes**:
+  - Added `tutor/src/main/java/com/spadewise/tutor/EndgameSolver.kt` with exact symmetry-equivalence pruning (`pruneEquivalentCards`) and a 96-node safety cap, plus `EndgameSolverTest.kt` (verifying exact tenace exit, equivalence pruning, and `>= FastPlayout` across 100 random 2..6P deals).
+  - Wired `EndgameSolver.solveBestResponseTricks` into `PlayEvaluator.evaluatePlayCandidate` for `<= 5`-card endgames and switched internal EV ranking in `PlayEvaluator.kt` & `TutorAnalytics.kt` from `round2` to `round4`.
+- **Result**: All 10 hard gates **PASS** (`AI p95 = 3.859 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts `2.5234 -> 2.5295` (`make 93.52% -> 93.57%`), `AI_STRENGTH: 25.00 -> 25.10` (`+0.10`), while `CALIBRATION` dipped slightly (`6.57 -> 6.55`) because `SelfPlayBidModel` was still trained on the weaker pre-EndgameSolver Tutor. **SCORE `83.01 -> 83.04` (+0.03)**.
+
+
 
 
 

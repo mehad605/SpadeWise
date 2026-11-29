@@ -124,7 +124,7 @@ internal object TutorAnalytics {
             }
             evals += CallEvaluation(
                 call = call,
-                expectedScore = round2(ev),
+                expectedScore = round4(ev),
                 makeProbability = pMake.coerceIn(0.0, 1.0),
                 bustUnderProbability = pBustUnder.coerceIn(0.0, 1.0),
                 bustOverProbability = pBustOver.coerceIn(0.0, 1.0),
@@ -260,4 +260,6 @@ internal object TutorAnalytics {
     }
 
     fun round2(value: Double): Double = round(value * 100.0) / 100.0
+
+    fun round4(value: Double): Double = round(value * 10_000.0) / 10_000.0
 }

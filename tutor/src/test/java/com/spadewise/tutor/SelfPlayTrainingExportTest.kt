@@ -35,7 +35,7 @@ class SelfPlayTrainingExportTest {
             ?.takeIf { it.isNotBlank() }
             ?: "build/selfplay_v2_train.csv"
 
-        val rounds = 20_000
+        val rounds = 24_000
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 16)
         val pool = Executors.newFixedThreadPool(threads)
         val chunk = (rounds + threads - 1) / threads
@@ -112,15 +112,24 @@ class SelfPlayTrainingExportTest {
 
     private fun runOneTrainingRound(tutor: TutorEngine, fastSelf: TutorEngine, rules: RuleSet, idx: Int): RoundRow {
         val tutorSeat = idx % 4
-        val seed = TRAIN_SEED_BASE + idx.toLong() * 149L
+        val seed = TRAIN_SEED_BASE + idx.toLong() * 151L
         val oppRng = DeterministicRng(seed xor 0x7711_2233L)
-        val mode = idx % 4 // 0=pureSelfPlay (25%), 1..2=diverseBots (50%), 3=casualMix (25%)
-        val bots: List<CallBridgeBot> = when (idx % 3) {
-            0 -> listOf(HeuristicBaselineBot, GreedyBaselineBot, RandomishBaselineBot)
-            1 -> listOf(GreedyBaselineBot, RandomishBaselineBot, HeuristicBaselineBot)
-            else -> listOf(RandomishBaselineBot, HeuristicBaselineBot, GreedyBaselineBot)
+        // Unconfounded from tutorSeat (idx % 4): every seat sees every opponent archetype & exploration equally.
+        val mode = (idx / 4) % 4
+        val botPerms: List<List<CallBridgeBot>> = listOf(
+            listOf(HeuristicBaselineBot, GreedyBaselineBot, RandomishBaselineBot),
+            listOf(HeuristicBaselineBot, RandomishBaselineBot, GreedyBaselineBot),
+            listOf(GreedyBaselineBot, HeuristicBaselineBot, RandomishBaselineBot),
+            listOf(GreedyBaselineBot, RandomishBaselineBot, HeuristicBaselineBot),
+            listOf(RandomishBaselineBot, HeuristicBaselineBot, GreedyBaselineBot),
+            listOf(RandomishBaselineBot, GreedyBaselineBot, HeuristicBaselineBot),
+        )
+        val bots = botPerms[(idx / 16) % botPerms.size]
+        val casualBots: List<CallBridgeBot> = if ((idx / 16) % 2 == 0) {
+            listOf(HeuristicBaselineBot, HeuristicBaselineBot, GreedyBaselineBot)
+        } else {
+            listOf(HeuristicBaselineBot, HeuristicBaselineBot, RandomishBaselineBot)
         }
-        val casualBots: List<CallBridgeBot> = listOf(HeuristicBaselineBot, RandomishBaselineBot, RandomishBaselineBot)
 
         var state = GameEngine.newMatch(rules, seed)
         var bidFeatures = FloatArray(SelfPlayBidModel.FEATURE_COUNT)
@@ -138,8 +147,8 @@ class SelfPlayTrainingExportTest {
                     val belief = BeliefState.fromPublicView(view)
                     val insight = tutor.adviseCall(view, stepSeed)
                     val baseCall = insight.recommendedCall
-                    // 20% off-policy exploration (+/- 1 call) for causal counterfactual learning
-                    val exploreRoll = idx % 10
+                    // Unconfounded 20% off-policy exploration (+/- 1 call) across all 4 seat positions
+                    val exploreRoll = (idx / 4) % 10
                     playedCall = when (exploreRoll) {
                         0 -> (baseCall + 1).coerceIn(rules.minCall, rules.maxCall)
                         5 -> (baseCall - 1).coerceIn(rules.minCall, rules.maxCall)
@@ -256,6 +265,6 @@ class SelfPlayTrainingExportTest {
     }
 
     companion object {
-        private const val TRAIN_SEED_BASE: Long = 60_000_000L
+        private const val TRAIN_SEED_BASE: Long = 70_000_000L
     }
 }

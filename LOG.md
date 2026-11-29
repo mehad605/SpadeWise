@@ -114,6 +114,17 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - Exported 20,000 disjoint rounds via `SelfPlayTrainingExportTest.kt`, trained `SelfPlayBidWeights.kt` via `train_selfplay_v2.py` (held-out Brier `0.68605 -> 0.67044`), and wired per-call calibrated distributions into `PlayEvaluator.refineTopCallEvaluations` and `TutorEngine.adviseCall`.
 - **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.187 MB` unchanged, `AI p95 = 7.024 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts surged `2.5369 -> 2.6126` (`+0.0757` pts/rd, `mean_call 2.7308 -> 2.8842`, `make 92.86%`), `AI_STRENGTH: 25.22 -> 26.42` (`+1.20`), `CODE_HEALTH: 9.49 -> 9.53` (`dup 1.58% -> 1.23%`), **SCORE `83.15 -> 84.36` (+1.21)**.
 
+---
+
+## Iteration 9 (Phase 2 v3 Policy Iteration) — `AI_STRENGTH: 26.42 -> 26.53`, `CALIBRATION: 6.51 -> 6.53` (`SCORE: 84.36 -> 84.49`, **KEPT**)
+
+- **Hypothesis**: Fixing the `idx % 4` seat-position / opponent-mode aliasing discovered in v2 diagnostics, exporting 24,000 unconfounded Policy-Iteration v3 rounds (`seeds 70_000_000+`) played by the stronger Iteration 8 Tutor, and always including `bestBaseCall + 1` among top refined calls will improve both bidding accuracy and calibration across all four seats.
+- **Changes**:
+  - `SelfPlayTrainingExportTest.kt`: decoupled `mode = (idx / 4) % 4`, `botPerm = (idx / 16) % 6`, and `exploreRoll = (idx / 4) % 10` from `tutorSeat = idx % 4`; exported 24,000 disjoint rounds (`seeds 70_000_000+`) and retrained `SelfPlayBidWeights.kt` (`Val Brier 0.71015 -> 0.69111`, `bias +0.1619 -> -0.0104`).
+  - `PlayEvaluator.kt`: ensured `bestBaseCall + 1` is always included in the top-4 refined candidate calls.
+- **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.187 MB`, `AI p95 = 7.282 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts `2.6126 -> 2.6193` (`make 92.86% -> 92.95%`), raw Brier `0.6971 -> 0.6932`, `AI_STRENGTH: 26.42 -> 26.53` (`+0.11`), `CALIBRATION: 6.51 -> 6.53` (`+0.02`), **SCORE `84.36 -> 84.49` (+0.13)**.
+
+
 
 
 

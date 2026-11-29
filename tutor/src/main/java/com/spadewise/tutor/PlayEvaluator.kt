@@ -31,11 +31,18 @@ internal object PlayEvaluator {
         deadlineNs: Long,
         rng: DeterministicRng,
     ): RefinedCallResult {
-        val topCalls = baseEvaluations.sortedByDescending { it.expectedScore }
-            .take(TOP_CALLS_TO_REFINE)
-            .map { it.call }
-        val n = view.ruleSet.playerCount
+        val sortedBase = baseEvaluations.sortedByDescending { it.expectedScore }
+        val bestBaseCall = sortedBase.first().call
         val rules = view.ruleSet
+        val topCalls = buildList {
+            sortedBase.take(TOP_CALLS_TO_REFINE - 1).forEach { add(it.call) }
+            val stepUp = (bestBaseCall + 1).coerceIn(rules.minCall, rules.maxCall)
+            if (stepUp !in this) add(stepUp)
+            sortedBase.forEach { ev ->
+                if (size < TOP_CALLS_TO_REFINE && ev.call !in this) add(ev.call)
+            }
+        }
+        val n = rules.playerCount
         val handSize = rules.handSize
         val zeroTricks = IntArray(n)
         val refineCount = minOf(worlds.size, CALL_REFINE_WORLDS)

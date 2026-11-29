@@ -43,7 +43,11 @@ class ExplanationQualityTest {
                     checked++
                     if (audit.passesAll) passed++
                     assertTrue("Bid audit failed: ${audit.failureReasons}", audit.passesAll)
-                    // Also check ES localization renders non-empty
+                    // Also check BN and ES localizations render cleanly and pass audit
+                    val bn = ExplanationBuilder.format(insight, names.take(n), ExplanationLocale.BN)
+                    val bnAudit = ExplanationQualityAuditor.audit(BeliefState.fromPublicView(view), insight, bn)
+                    assertTrue("Bangla bid audit failed: ${bnAudit.failureReasons}", bnAudit.passesAll)
+                    assertTrue(bn.simpleReason.isNotBlank())
                     val es = ExplanationBuilder.format(insight, names.take(n), ExplanationLocale.ES)
                     assertTrue(es.headline.isNotBlank())
                     state = GameEngine.apply(state, GameAction.PlaceCall(seat, insight.recommendedCall))
@@ -82,6 +86,7 @@ class ExplanationQualityTest {
     @Test
     fun `glossary and post-game move review format cleanly in both locales`() {
         assertTrue(ExplanationBuilder.glossary(ExplanationLocale.EN).size >= 8)
+        assertTrue(ExplanationBuilder.glossary(ExplanationLocale.BN).size >= 8)
         assertTrue(ExplanationBuilder.glossary(ExplanationLocale.ES).isNotEmpty())
 
         val rules = RuleSet(playerCount = 4, gameEndCondition = com.spadewise.engine.GameEndCondition.BestOfRounds(1))
@@ -108,8 +113,10 @@ class ExplanationQualityTest {
         val names = listOf("You", "N", "E", "S")
         reviews.forEach { review ->
             val en = ExplanationBuilder.formatReview(review, names, ExplanationLocale.EN)
+            val bn = ExplanationBuilder.formatReview(review, names, ExplanationLocale.BN)
             val es = ExplanationBuilder.formatReview(review, names, ExplanationLocale.ES)
             assertTrue(en.isNotBlank())
+            assertTrue(bn.isNotBlank())
             assertTrue(es.isNotBlank())
             assertTrue(review.evLoss >= 0.0)
         }

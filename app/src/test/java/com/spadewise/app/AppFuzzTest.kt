@@ -126,8 +126,9 @@ class AppFuzzTest {
     ): Long {
         val skins = SkinRegistry.allSkins
         val seatModes = SeatControlMode.entries
-        val nextLocale = if (st.locale == ExplanationLocale.EN) ExplanationLocale.ES else ExplanationLocale.EN
-        val noise = when (rng.nextInt(8)) {
+        val locales = ExplanationLocale.entries
+        val nextLocale = locales[(st.locale.ordinal + 1) % locales.size]
+        val noise = when (rng.nextInt(11)) {
             0 -> AppIntent.SelectSkin(skins[rng.nextInt(skins.size)].id)
             1 -> AppIntent.ToggleScoreboard
             2 -> AppIntent.SetFourColorDeck(!st.fourColorDeck)
@@ -135,6 +136,9 @@ class AppFuzzTest {
             4 -> AppIntent.OpenGlossary
             5 -> AppIntent.NavigateBack
             6 -> AppIntent.UpdateSeatMode(rng.nextInt(n), seatModes[rng.nextInt(seatModes.size)])
+            7 -> AppIntent.ToggleTableMenu
+            8 -> AppIntent.ToggleDetailedMath
+            9 -> AppIntent.ToggleCustomizeRules
             else -> AppIntent.TapHandCard(Card.fromId(rng.nextInt(Card.DECK_SIZE)))
         }
         controller.dispatch(noise)

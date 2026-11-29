@@ -2,6 +2,7 @@ package com.spadewise.app
 
 import com.spadewise.engine.Card
 import com.spadewise.engine.GameAction
+import com.spadewise.engine.GameEndCondition
 import com.spadewise.engine.GameState
 import com.spadewise.engine.RuleSet
 import com.spadewise.explain.ExplanationLocale
@@ -22,6 +23,20 @@ enum class LearningMode(val label: String) {
     PLAY("Play"),
     COACH("Coach Hints"),
     QUIZ("Quiz Mode"),
+}
+
+/** One-tap preset rule configurations for effortless Setup onboarding. */
+enum class GamePreset {
+    CLASSIC_4P,
+    QUICK_3RD,
+    STRICT_EXACT,
+    ;
+
+    fun toRuleSet(): RuleSet = when (this) {
+        CLASSIC_4P -> RuleSet()
+        QUICK_3RD -> RuleSet(gameEndCondition = GameEndCondition.BestOfRounds(3))
+        STRICT_EXACT -> RuleSet(overTolerance = 0, underTolerance = 0)
+    }
 }
 
 /** Top-level navigation destination inside the single-activity MVI app. */
@@ -73,7 +88,10 @@ data class AppUiState(
     val activeInsight: TutorInsight? = null,
     val activeExplanation: FormattedExplanation? = null,
     val tutorDrawerExpanded: Boolean = false,
+    val showDetailedMath: Boolean = false,
     val showScoreboard: Boolean = false,
+    val showTableMenu: Boolean = false,
+    val showCustomizeRules: Boolean = false,
     val quizComparison: QuizComparison? = null,
     val reviewItems: List<MoveReview> = emptyList(),
     val reviewFilter: ReviewFilter = ReviewFilter.ALL,
@@ -83,6 +101,7 @@ data class AppUiState(
 ) {
     companion object {
         val DEFAULT_NAMES: List<String> = listOf("You", "North", "East", "West", "South", "Seat 6")
+        val DEFAULT_NAMES_BN: List<String> = listOf("আপনি", "উত্তর", "পূর্ব", "পশ্চিম", "দক্ষিণ", "আসন ৬")
         val DEFAULT_MODES: List<SeatControlMode> = listOf(
             SeatControlMode.HUMAN,
             SeatControlMode.AI_OPPONENT,
@@ -109,6 +128,8 @@ sealed interface AppIntent {
     data class SetFourColorDeck(val enabled: Boolean) : AppIntent
     data class SetReduceMotion(val enabled: Boolean) : AppIntent
     data class SetLocale(val locale: ExplanationLocale) : AppIntent
+    data class ApplyPreset(val preset: GamePreset) : AppIntent
+    data object ToggleCustomizeRules : AppIntent
     data class UpdateRuleSet(val ruleSet: RuleSet) : AppIntent
     data class UpdateSeed(val seed: Long) : AppIntent
     data class UpdatePlayerName(val seatIndex: Int, val name: String) : AppIntent
@@ -122,7 +143,9 @@ sealed interface AppIntent {
     data object DismissQuizComparison : AppIntent
     data object StepBotOrTutor : AppIntent
     data object ToggleTutorDrawer : AppIntent
+    data object ToggleDetailedMath : AppIntent
     data object ToggleScoreboard : AppIntent
+    data object ToggleTableMenu : AppIntent
     data object StartNextRound : AppIntent
     data object OpenReview : AppIntent
     data class SetReviewFilter(val filter: ReviewFilter) : AppIntent

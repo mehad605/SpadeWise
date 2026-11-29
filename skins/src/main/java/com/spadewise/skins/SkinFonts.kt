@@ -18,6 +18,57 @@ object SkinFonts {
     val JetBrainsMonoBold: FontFamily = FontFamily(Font(R.font.jetbrains_mono_bold, FontWeight.Bold))
     val CrimsonProSemiBold: FontFamily = FontFamily(Font(R.font.crimson_pro_semibold, FontWeight.SemiBold))
     val ChakraPetchBold: FontFamily = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
+    val NotoBengali: FontFamily = FontFamily(
+        Font(R.font.noto_sans_bengali_medium, FontWeight.Normal),
+        Font(R.font.noto_sans_bengali_medium, FontWeight.Medium),
+        Font(R.font.noto_sans_bengali_bold, FontWeight.SemiBold),
+        Font(R.font.noto_sans_bengali_bold, FontWeight.Bold),
+    )
+
+    /**
+     * Adapts [base] typography for Bangla script with native Noto Sans Bengali UI glyphs
+     * and generous line-heights for Bangla vowel matras & conjuncts, while preserving bespoke
+     * deck fonts on playing-card corner indices.
+     */
+    fun bengaliTypography(base: SkinTypography): SkinTypography = base.copy(
+        displayFamily = NotoBengali,
+        bodyFamily = NotoBengali,
+        displayTitle = base.displayTitle.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 36.sp,
+            letterSpacing = 0.sp,
+        ),
+        screenHeading = base.screenHeading.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 30.sp,
+            letterSpacing = 0.sp,
+        ),
+        sectionTitle = base.sectionTitle.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 24.sp,
+            letterSpacing = 0.sp,
+        ),
+        bodyPrimary = base.bodyPrimary.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 24.sp,
+        ),
+        bodySecondary = base.bodySecondary.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 22.sp,
+        ),
+        labelMedium = base.labelMedium.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 20.sp,
+        ),
+        labelSmall = base.labelSmall.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 19.sp,
+        ),
+        tabularValue = base.tabularValue.copy(
+            fontFamily = NotoBengali,
+            lineHeight = 21.sp,
+        ),
+    )
 
     /** Builds a cohesive ratio-stepped [SkinTypography] from chosen display, index, and body families. */
     fun buildTypography(

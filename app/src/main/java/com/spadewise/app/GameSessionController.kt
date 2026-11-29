@@ -7,6 +7,7 @@ import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
 import com.spadewise.explain.ExplanationBuilder
+import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 import com.spadewise.tutor.CallInsight
 import com.spadewise.tutor.GreedyBaselineBot
@@ -44,13 +45,15 @@ class GameSessionController(
         fourColorDeck: Boolean,
         reduceMotion: Boolean,
         history: List<MatchRecord>,
+        locale: ExplanationLocale = ExplanationLocale.EN,
     ): AppUiState {
-        _state = _state.copy(
+        val withPrefs = _state.copy(
             skinId = SkinRegistry.findById(skinId).id,
             fourColorDeck = fourColorDeck,
             reduceMotion = reduceMotion,
             matchHistory = history,
         )
+        _state = SessionQuizAndReview.reformatForLocale(withPrefs, locale)
         return _state
     }
 
@@ -62,7 +65,9 @@ class GameSessionController(
         is AppIntent.SelectSkin -> current.copy(skinId = SkinRegistry.findById(intent.skinId).id)
         is AppIntent.SetFourColorDeck -> current.copy(fourColorDeck = intent.enabled)
         is AppIntent.SetReduceMotion -> current.copy(reduceMotion = intent.enabled)
-        is AppIntent.SetLocale -> reformatForLocale(current, intent.locale)
+        is AppIntent.SetLocale -> SessionQuizAndReview.reformatForLocale(current, intent.locale)
+        is AppIntent.ApplyPreset -> updateRuleSet(current, intent.preset.toRuleSet())
+        AppIntent.ToggleCustomizeRules -> current.copy(showCustomizeRules = !current.showCustomizeRules)
         is AppIntent.UpdateRuleSet -> updateRuleSet(current, intent.ruleSet)
         is AppIntent.UpdateSeed -> current.copy(seed = intent.seed)
         is AppIntent.UpdatePlayerName -> updateName(current, intent.seatIndex, intent.name)
@@ -85,26 +90,25 @@ class GameSessionController(
 
     private fun reduceNavigationIntent(current: AppUiState, intent: AppIntent): AppUiState = when (intent) {
         AppIntent.ToggleTutorDrawer -> toggleTutorDrawer(current)
-        AppIntent.ToggleScoreboard -> current.copy(showScoreboard = !current.showScoreboard)
+        AppIntent.ToggleDetailedMath -> current.copy(showDetailedMath = !current.showDetailedMath)
+        AppIntent.ToggleScoreboard -> current.copy(showScoreboard = !current.showScoreboard, showTableMenu = false)
+        AppIntent.ToggleTableMenu -> current.copy(showTableMenu = !current.showTableMenu, showScoreboard = false)
         AppIntent.OpenReview -> openReview(current)
         is AppIntent.SetReviewFilter -> current.copy(reviewFilter = intent.filter)
         is AppIntent.ToggleReviewDetail -> current.copy(
             expandedReviewStep = if (current.expandedReviewStep == intent.stepIndex) null else intent.stepIndex,
         )
-        AppIntent.OpenGlossary -> current.copy(screen = AppScreen.GLOSSARY)
+        AppIntent.OpenGlossary -> current.copy(screen = AppScreen.GLOSSARY, showTableMenu = false)
         AppIntent.NavigateBack -> handleBack(current)
         AppIntent.ReturnToSetup -> current.copy(
             screen = AppScreen.SETUP,
             tutorDrawerExpanded = false,
+            showDetailedMath = false,
             showScoreboard = false,
+            showTableMenu = false,
             quizComparison = null,
         )
         else -> current
-    }
-
-    private fun reformatForLocale(current: AppUiState, locale: com.spadewise.explain.ExplanationLocale): AppUiState {
-        val formatted = current.activeInsight?.let { ExplanationBuilder.format(it, activeNames(current), locale) }
-        return current.copy(locale = locale, activeExplanation = formatted)
     }
 
     private fun updateRuleSet(current: AppUiState, newRuleSet: com.spadewise.engine.RuleSet): AppUiState = current.copy(
@@ -148,7 +152,9 @@ class GameSessionController(
             activeInsight = null,
             activeExplanation = null,
             tutorDrawerExpanded = false,
+            showDetailedMath = false,
             showScoreboard = false,
+            showTableMenu = false,
             quizComparison = null,
             reviewItems = emptyList(),
             expandedReviewStep = null,
@@ -159,19 +165,19 @@ class GameSessionController(
 
     private fun handleUserCall(current: AppUiState, call: Int): AppUiState {
         val gs = current.gameState ?: return current
-        if (gs.phase != GamePhase.BIDDING) return current
         val seat = gs.currentPlayerIndex
-        if (seatModeFor(current, seat) != SeatControlMode.HUMAN) return current
-        if (call !in GameEngine.legalCalls(gs)) return current
-
+        val canCall = gs.phase == GamePhase.BIDDING &&
+            seatModeFor(current, seat) == SeatControlMode.HUMAN &&
+            call in GameEngine.legalCalls(gs)
+        if (!canCall) return current
         if (current.learningMode == LearningMode.QUIZ && current.quizComparison == null) {
             return SessionQuizAndReview.buildCallQuizState(
-                current = current,
-                gs = gs,
-                seat = seat,
-                call = call,
-                seed = decisionSeed(current, gs),
-                tutorEngine = tutorEngine,
+                current,
+                gs,
+                seat,
+                call,
+                decisionSeed(current, gs),
+                tutorEngine,
             )
         }
         return applyGameAction(current, GameAction.PlaceCall(seat, call), insight = current.activeInsight)
@@ -179,19 +185,19 @@ class GameSessionController(
 
     private fun handleTapCard(current: AppUiState, card: Card): AppUiState {
         val gs = current.gameState ?: return current
-        if (gs.phase != GamePhase.PLAYING) return current
         val seat = gs.currentPlayerIndex
-        if (seatModeFor(current, seat) != SeatControlMode.HUMAN) return current
-        if (card !in GameEngine.legalMoves(gs, seat)) return current
-
+        val canPlay = gs.phase == GamePhase.PLAYING &&
+            seatModeFor(current, seat) == SeatControlMode.HUMAN &&
+            card in GameEngine.legalMoves(gs, seat)
+        if (!canPlay) return current
         if (current.learningMode == LearningMode.QUIZ && current.quizComparison == null) {
             return SessionQuizAndReview.buildPlayQuizState(
-                current = current,
-                gs = gs,
-                seat = seat,
-                card = card,
-                seed = decisionSeed(current, gs),
-                tutorEngine = tutorEngine,
+                current,
+                gs,
+                seat,
+                card,
+                decisionSeed(current, gs),
+                tutorEngine,
             )
         }
         return applyGameAction(current, GameAction.PlayCard(seat, card), insight = current.activeInsight)
@@ -233,26 +239,25 @@ class GameSessionController(
     }
 
     private fun toggleTutorDrawer(current: AppUiState): AppUiState {
-        val willExpand = !current.tutorDrawerExpanded
-        if (!willExpand) return current.copy(tutorDrawerExpanded = false)
+        if (current.tutorDrawerExpanded) return current.copy(tutorDrawerExpanded = false, showDetailedMath = false)
         val gs = current.gameState
-        if (gs != null && (gs.phase == GamePhase.BIDDING || gs.phase == GamePhase.PLAYING)) {
-            if (current.activeExplanation != null) return current.copy(tutorDrawerExpanded = true)
-            val seat = if (seatModeFor(current, gs.currentPlayerIndex) != SeatControlMode.AI_OPPONENT) {
-                gs.currentPlayerIndex
-            } else {
-                current.userSeatIndex.coerceIn(0, gs.ruleSet.playerCount - 1)
-            }
-            val view = GameEngine.publicView(gs, seat)
-            val insight = computeInsightForView(view, decisionSeed(current, gs))
-            val formatted = insight?.let { ExplanationBuilder.format(it, activeNames(current), current.locale) }
-            return current.copy(
-                activeInsight = insight ?: current.activeInsight,
-                activeExplanation = formatted ?: current.activeExplanation,
-                tutorDrawerExpanded = true,
-            )
+        val clean = current.copy(showTableMenu = false, showScoreboard = false)
+        if (gs == null || (gs.phase != GamePhase.BIDDING && gs.phase != GamePhase.PLAYING)) {
+            return clean.copy(tutorDrawerExpanded = true)
         }
-        return current.copy(tutorDrawerExpanded = true)
+        if (clean.activeExplanation != null) return clean.copy(tutorDrawerExpanded = true)
+        val seat = if (seatModeFor(clean, gs.currentPlayerIndex) != SeatControlMode.AI_OPPONENT) {
+            gs.currentPlayerIndex
+        } else {
+            clean.userSeatIndex.coerceIn(0, gs.ruleSet.playerCount - 1)
+        }
+        val insight = computeInsightForView(GameEngine.publicView(gs, seat), decisionSeed(clean, gs))
+        val formatted = insight?.let { ExplanationBuilder.format(it, activeNames(clean), clean.locale) }
+        return clean.copy(
+            activeInsight = insight ?: clean.activeInsight,
+            activeExplanation = formatted ?: clean.activeExplanation,
+            tutorDrawerExpanded = true,
+        )
     }
 
     private fun startNextRound(current: AppUiState): AppUiState {
@@ -281,6 +286,7 @@ class GameSessionController(
             reviewFilter = ReviewFilter.ALL,
             expandedReviewStep = reviews.firstOrNull { it.isBlunder }?.stepIndex ?: reviews.firstOrNull()?.stepIndex,
             tutorDrawerExpanded = false,
+            showTableMenu = false,
         )
     }
 
@@ -290,7 +296,8 @@ class GameSessionController(
             screen = if (current.gameState != null) AppScreen.TABLE else AppScreen.SETUP,
         )
         AppScreen.TABLE -> when {
-            current.tutorDrawerExpanded -> current.copy(tutorDrawerExpanded = false)
+            current.tutorDrawerExpanded -> current.copy(tutorDrawerExpanded = false, showDetailedMath = false)
+            current.showTableMenu -> current.copy(showTableMenu = false)
             current.showScoreboard -> current.copy(showScoreboard = false)
             else -> current.copy(screen = AppScreen.SETUP)
         }
@@ -300,10 +307,7 @@ class GameSessionController(
         val gs = current.gameState ?: return current
         val nextGs = GameEngine.apply(gs, action)
         val names = activeNames(current)
-        val stamp = when (action) {
-            is GameAction.PlaceCall -> "${names.getOrElse(action.playerIndex) { "Seat" }} called ${action.call}"
-            else -> current.lastCallStampText
-        }
+        val stamp = SessionQuizAndReview.buildCallStamp(action, names, current)
         val formatted = insight?.let { ExplanationBuilder.format(it, names, current.locale) }
             ?: current.activeExplanation
         val updatedHistory = SessionQuizAndReview.appendMatchRecordIfFinished(current, gs, nextGs)

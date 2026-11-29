@@ -29,7 +29,13 @@ data class ExplanationSection(val key: ExplanationSectionKey, val heading: Strin
 /**
  * Tabular display row comparing a candidate call's EV and outcome odds.
  */
-data class CallEvRow(val call: Int, val expectedScoreText: String, val makePctText: String, val isRecommended: Boolean)
+data class CallEvRow(
+    val call: Int,
+    val expectedScoreText: String,
+    val makePctText: String,
+    val isRecommended: Boolean,
+    val makeProbability: Double = 0.0,
+)
 
 /**
  * Tabular display row comparing top candidate plays.
@@ -51,10 +57,14 @@ data class FormattedExplanation(
     val sections: List<ExplanationSection>,
     val callEvRows: List<CallEvRow>,
     val cardEvRows: List<CardEvRow>,
+    val simpleTitle: String = headline,
+    val actionBadge: String = "",
+    val simpleReason: String = compactSummary,
 )
 
 /**
- * Turns structured [TutorInsight] objects into localized, claims-safe text via [TemplateCatalog].
+ * Turns structured [TutorInsight] objects into plain-language, localized, claims-safe text
+ * via [TemplateCatalog] in English, Bangla, and Spanish.
  */
 object ExplanationBuilder {
 
@@ -66,40 +76,24 @@ object ExplanationBuilder {
     ): FormattedExplanation {
         val bundle = TemplateCatalog.forLocale(locale)
         return when (insight) {
-            is CallInsight -> formatCall(insight, playerNames, bundle)
-            is PlayInsight -> formatPlay(insight, playerNames, bundle)
+            is CallInsight -> formatCall(insight, playerNames, bundle, locale)
+            is PlayInsight -> formatPlay(insight, playerNames, bundle, locale)
         }
     }
 
-    /** Formats a [MoveReview] into a concise post-game feedback line. */
+    /** Formats a [MoveReview] into a warm, concise post-game coaching sentence. */
     fun formatReview(
         review: MoveReview,
         playerNames: List<String>,
         locale: ExplanationLocale = ExplanationLocale.EN,
     ): String {
-        val chosenStr = actionLabel(review.chosenAction)
-        val bestStr = actionLabel(review.bestAction)
-        val tag = when {
-            review.isBlunder -> "Blunder"
-            review.isInaccuracy -> "Inaccuracy"
-            else -> "Solid"
-        }
+        val chosenStr = actionLabel(review.chosenAction, locale)
+        val bestStr = actionLabel(review.bestAction, locale)
         val seatName = playerNames.getOrElse(review.playerIndex) { "Seat ${review.playerIndex + 1}" }
-        return if (review.chosenAction == review.bestAction) {
-            "$tag ($seatName): matched Tutor choice $bestStr (EV ${TemplateCatalog.fmt2(review.bestEv)} pts)."
-        } else {
-            val base = "$tag ($seatName): chose $chosenStr (EV ${TemplateCatalog.fmt2(review.chosenEv)}) " +
-                "vs Tutor $bestStr (EV ${TemplateCatalog.fmt2(
-                    review.bestEv,
-                )}, loss ${TemplateCatalog.fmt2(review.evLoss)} pts)."
-            if (locale == ExplanationLocale.ES) {
-                "$tag ($seatName): elegiste $chosenStr (VE ${TemplateCatalog.fmt2(review.chosenEv)}) " +
-                    "vs Tutor $bestStr (VE ${TemplateCatalog.fmt2(
-                        review.bestEv,
-                    )}, pérdida ${TemplateCatalog.fmt2(review.evLoss)} pts)."
-            } else {
-                base
-            }
+        return when (locale) {
+            ExplanationLocale.BN -> formatReviewBn(review, seatName, chosenStr, bestStr)
+            ExplanationLocale.ES -> formatReviewEs(review, seatName, chosenStr, bestStr)
+            ExplanationLocale.EN -> formatReviewEn(review, seatName, chosenStr, bestStr)
         }
     }
 
@@ -107,10 +101,57 @@ object ExplanationBuilder {
     fun glossary(locale: ExplanationLocale = ExplanationLocale.EN): List<GlossaryEntry> =
         GlossaryCatalog.entries(locale)
 
+    private fun formatReviewEn(review: MoveReview, seat: String, chosen: String, best: String): String {
+        val tag = when {
+            review.isBlunder -> "Big mistake"
+            review.isInaccuracy -> "Small slip"
+            else -> "Great move"
+        }
+        return if (review.chosenAction == review.bestAction) {
+            "$tag ($seat): matched Tutor's pick $best (avg ${TemplateCatalog.fmt2(review.bestEv)} pts)."
+        } else {
+            "$tag ($seat): picked $chosen (avg ${TemplateCatalog.fmt2(review.chosenEv)}) " +
+                "instead of $best (avg ${TemplateCatalog.fmt2(review.bestEv)}, " +
+                "cost ${TemplateCatalog.fmt2(review.evLoss)} pts)."
+        }
+    }
+
+    private fun formatReviewBn(review: MoveReview, seat: String, chosen: String, best: String): String {
+        val tag = when {
+            review.isBlunder -> "বড় ভুল"
+            review.isInaccuracy -> "ছোট ভুল"
+            else -> "চমৎকার চাল"
+        }
+        return if (review.chosenAction == review.bestAction) {
+            "$tag ($seat): টিউটরের সেরা পছন্দ $best বেছে নিয়েছেন " +
+                "(গড় ${TemplateCatalog.fmt2(review.bestEv)} পয়েন্ট)।"
+        } else {
+            "$tag ($seat): আপনি $chosen খেলেছেন (গড় ${TemplateCatalog.fmt2(review.chosenEv)}) — " +
+                "সেরা চাল ছিল $best (গড় ${TemplateCatalog.fmt2(review.bestEv)}, " +
+                "ক্ষতি ${TemplateCatalog.fmt2(review.evLoss)} পয়েন্ট)।"
+        }
+    }
+
+    private fun formatReviewEs(review: MoveReview, seat: String, chosen: String, best: String): String {
+        val tag = when {
+            review.isBlunder -> "Error grave"
+            review.isInaccuracy -> "Imprecisión"
+            else -> "Buena jugada"
+        }
+        return if (review.chosenAction == review.bestAction) {
+            "$tag ($seat): coincidiste con el Tutor $best (VE ${TemplateCatalog.fmt2(review.bestEv)} pts)."
+        } else {
+            "$tag ($seat): elegiste $chosen (VE ${TemplateCatalog.fmt2(review.chosenEv)}) " +
+                "vs Tutor $best (VE ${TemplateCatalog.fmt2(review.bestEv)}, " +
+                "pérdida ${TemplateCatalog.fmt2(review.evLoss)} pts)."
+        }
+    }
+
     private fun formatCall(
         insight: CallInsight,
         playerNames: List<String>,
         bundle: TemplateBundle,
+        locale: ExplanationLocale,
     ): FormattedExplanation {
         val chosenEval = insight.callEvTable.first { it.call == insight.recommendedCall }
         val headline = TemplateCatalog.render(
@@ -118,7 +159,7 @@ object ExplanationBuilder {
             mapOf(
                 "call" to insight.recommendedCall.toString(),
                 "ev" to TemplateCatalog.fmt2(chosenEval.expectedScore),
-                "expTricks" to TemplateCatalog.fmt2(insight.expectedTricks),
+                "expTricks" to TemplateCatalog.fmt1(insight.expectedTricks),
             ),
         )
         val primarySuit = insight.suitOdds.firstOrNull { !it.suit.isTrump && it.heldCount > 0 }
@@ -126,10 +167,10 @@ object ExplanationBuilder {
 
         val sections = listOf(
             ExplanationSections.buildGuaranteedSection(insight, bundle),
-            ExplanationSections.buildSuitMathSection(insight, primarySuit, bundle),
-            ExplanationSections.buildVoidSection(insight, primarySuit, playerNames, bundle),
+            ExplanationSections.buildSuitMathSection(insight, primarySuit, bundle, locale),
+            ExplanationSections.buildVoidSection(insight, primarySuit, playerNames, bundle, locale),
             ExplanationSections.buildTurnOrderSection(insight.turnOrder, bundle),
-            ExplanationSections.buildCallEvSection(chosenEval, insight.neighboringCalls, bundle),
+            ExplanationSections.buildCallEvSection(chosenEval, insight.neighboringCalls, bundle, locale),
             ExplanationSections.buildOpponentSection(insight, playerNames, bundle),
         )
         val callRows = insight.neighboringCalls.map { ev ->
@@ -138,17 +179,35 @@ object ExplanationBuilder {
                 expectedScoreText = TemplateCatalog.fmt2(ev.expectedScore),
                 makePctText = "${TemplateCatalog.fmtPct(ev.makeProbability)}%",
                 isRecommended = ev.call == insight.recommendedCall,
+                makeProbability = ev.makeProbability,
             )
         }
-        val compact =
-            "${insight.guaranteedTricks} guaranteed · ~${TemplateCatalog.fmt2(insight.expectedTricks)} exp tricks · " +
-                "P(${primarySuit.suit.displayName} void) ${TemplateCatalog.fmtPct(primarySuit.probSomeoneVoid)}%"
+        val makePct = TemplateCatalog.fmtPct(chosenEval.makeProbability)
+        val exp1 = TemplateCatalog.fmt1(insight.expectedTricks)
+        val simpleTitle = when (locale) {
+            ExplanationLocale.BN -> "${insight.recommendedCall} কল করুন"
+            ExplanationLocale.ES -> "Cantar ${insight.recommendedCall}"
+            ExplanationLocale.EN -> "Call ${insight.recommendedCall}"
+        }
+        val badge = when (locale) {
+            ExplanationLocale.BN -> "$makePct% সফলতার সম্ভাবনা"
+            ExplanationLocale.ES -> "$makePct% éxito"
+            ExplanationLocale.EN -> "$makePct% make chance"
+        }
+        val compact = when (locale) {
+            ExplanationLocale.BN -> "টিউটর পরামর্শ: ${insight.recommendedCall} কল ($makePct% নিরাপদ · ~$exp1 হাত)"
+            ExplanationLocale.ES -> "Sugerencia: Cantar ${insight.recommendedCall} ($makePct% · ~$exp1 bazas)"
+            ExplanationLocale.EN -> "Coach tip: Call ${insight.recommendedCall} ($makePct% safe · ~$exp1 tricks)"
+        }
         return FormattedExplanation(
             headline = headline,
             compactSummary = compact,
             sections = sections,
             callEvRows = callRows,
             cardEvRows = emptyList(),
+            simpleTitle = simpleTitle,
+            actionBadge = badge,
+            simpleReason = SimpleReasonFormatter.simpleCallReason(insight, chosenEval, locale),
         )
     }
 
@@ -156,24 +215,24 @@ object ExplanationBuilder {
         insight: PlayInsight,
         playerNames: List<String>,
         bundle: TemplateBundle,
+        locale: ExplanationLocale,
     ): FormattedExplanation {
         val bestEval = insight.topCandidates.first()
-        val headline = if (insight.isRecommendedWinGuaranteed) {
-            TemplateCatalog.render(
+        val cardLabel = insight.recommendedCard.shortLabel
+        val evStr = TemplateCatalog.fmt2(bestEval.expectedScore)
+        val winPct = TemplateCatalog.fmtPct(insight.recommendedWinProbability)
+        val headline = when {
+            insight.isRecommendedWinGuaranteed -> TemplateCatalog.render(
                 bundle.playHeadlineGuaranteed,
-                mapOf(
-                    "card" to insight.recommendedCard.shortLabel,
-                    "ev" to TemplateCatalog.fmt2(bestEval.expectedScore),
-                ),
+                mapOf("card" to cardLabel, "ev" to evStr),
             )
-        } else {
-            TemplateCatalog.render(
+            insight.recommendedWinProbability < 0.25 -> TemplateCatalog.render(
+                bundle.playHeadlineSave,
+                mapOf("card" to cardLabel, "ev" to evStr),
+            )
+            else -> TemplateCatalog.render(
                 bundle.playHeadlineProbable,
-                mapOf(
-                    "card" to insight.recommendedCard.shortLabel,
-                    "winPct" to TemplateCatalog.fmtPct(insight.recommendedWinProbability),
-                    "ev" to TemplateCatalog.fmt2(bestEval.expectedScore),
-                ),
+                mapOf("card" to cardLabel, "winPct" to winPct, "ev" to evStr),
             )
         }
 
@@ -181,28 +240,33 @@ object ExplanationBuilder {
             ?: insight.suitOdds.firstOrNull { it.suit == insight.recommendedCard.suit }
             ?: insight.suitOdds.first()
 
-        val cardRows = insight.topCandidates.map { toCardEvRow(it) }
+        val cardRows = insight.topCandidates.map { toCardEvRow(it, locale) }
         val callRows = insight.callContext.neighboringCallEvs.map { ev ->
             CallEvRow(
                 call = ev.call,
                 expectedScoreText = TemplateCatalog.fmt2(ev.expectedScore),
                 makePctText = "${TemplateCatalog.fmtPct(ev.makeProbability)}%",
                 isRecommended = ev.call == insight.callContext.myCall,
+                makeProbability = ev.makeProbability,
             )
         }
 
         val candidatesBody = insight.topCandidates.joinToString(" | ") { cand ->
             val winStr = if (cand.isGuaranteedTrickWin) {
-                "guaranteed win"
+                if (locale == ExplanationLocale.BN) "নিশ্চিত জয়" else "guaranteed win"
             } else {
-                "${TemplateCatalog.fmtPct(cand.winCurrentTrickProbability)}% win"
+                "${TemplateCatalog.fmtPct(cand.winCurrentTrickProbability)}%"
             }
-            "${cand.card.shortLabel}: EV ${TemplateCatalog.fmt2(cand.expectedScore)} " +
+            "${cand.card.shortLabel}: ${TemplateCatalog.fmt2(cand.expectedScore)} " +
                 "(${TemplateCatalog.fmtSigned(cand.evDeltaFromBest)}), $winStr"
         }
 
         val neighboursText = insight.callContext.neighboringCallEvs.joinToString(", ") {
-            "call ${it.call} = ${TemplateCatalog.fmt2(it.expectedScore)}"
+            if (locale == ExplanationLocale.BN) {
+                "${it.call} কল = ${TemplateCatalog.fmt2(it.expectedScore)}"
+            } else {
+                "call ${it.call} = ${TemplateCatalog.fmt2(it.expectedScore)}"
+            }
         }
         val callProgressBody = TemplateCatalog.render(
             bundle.callProgressSummary,
@@ -223,8 +287,8 @@ object ExplanationBuilder {
                 body = candidatesBody,
             ),
             ExplanationSections.buildGuaranteedSection(insight, bundle),
-            ExplanationSections.buildSuitMathSection(insight, primarySuit, bundle),
-            ExplanationSections.buildVoidSection(insight, primarySuit, playerNames, bundle),
+            ExplanationSections.buildSuitMathSection(insight, primarySuit, bundle, locale),
+            ExplanationSections.buildVoidSection(insight, primarySuit, playerNames, bundle, locale),
             ExplanationSections.buildTurnOrderSection(insight.turnOrder, bundle),
             ExplanationSection(
                 key = ExplanationSectionKey.CALL_EV_COMPARISON,
@@ -233,37 +297,43 @@ object ExplanationBuilder {
             ),
             ExplanationSections.buildOpponentSection(insight, playerNames, bundle),
         )
-        val winTag = if (insight.isRecommendedWinGuaranteed) {
-            "guaranteed trick"
-        } else {
-            "${TemplateCatalog.fmtPct(insight.recommendedWinProbability)}% win"
+
+        val simpleTitle = when (locale) {
+            ExplanationLocale.BN -> "$cardLabel খেলুন"
+            ExplanationLocale.ES -> "Jugar $cardLabel"
+            ExplanationLocale.EN -> "Play $cardLabel"
         }
-        val compact = "${insight.recommendedCard.shortLabel} ($winTag) · ${insight.guaranteedTricks} proven · " +
-            "EV ${TemplateCatalog.fmt2(bestEval.expectedScore)}"
         return FormattedExplanation(
             headline = headline,
-            compactSummary = compact,
+            compactSummary = SimpleReasonFormatter.compactPlayTip(insight, cardLabel, winPct, locale),
             sections = sections,
             callEvRows = callRows,
             cardEvRows = cardRows,
+            simpleTitle = simpleTitle,
+            actionBadge = SimpleReasonFormatter.playBadge(insight, winPct, locale),
+            simpleReason = SimpleReasonFormatter.simplePlayReason(insight, cardLabel, winPct, locale),
         )
     }
 
-    private fun toCardEvRow(eval: CardEvaluation): CardEvRow = CardEvRow(
+    private fun toCardEvRow(eval: CardEvaluation, locale: ExplanationLocale): CardEvRow = CardEvRow(
         card = eval.card,
         expectedScoreText = TemplateCatalog.fmt2(eval.expectedScore),
         deltaText = TemplateCatalog.fmtSigned(eval.evDeltaFromBest),
         winTrickText = if (eval.isGuaranteedTrickWin) {
-            "100%*"
+            if (locale == ExplanationLocale.BN) "নিশ্চিত" else "Sure"
         } else {
             "${TemplateCatalog.fmtPct(eval.winCurrentTrickProbability)}%"
         },
         isGuaranteed = eval.isGuaranteedTrickWin,
     )
 
-    private fun actionLabel(action: GameAction): String = when (action) {
-        is GameAction.PlaceCall -> "Call ${action.call}"
+    private fun actionLabel(action: GameAction, locale: ExplanationLocale): String = when (action) {
+        is GameAction.PlaceCall -> when (locale) {
+            ExplanationLocale.BN -> "${action.call} কল"
+            ExplanationLocale.ES -> "Canto ${action.call}"
+            ExplanationLocale.EN -> "Call ${action.call}"
+        }
         is GameAction.PlayCard -> action.card.shortLabel
-        GameAction.StartNextRound -> "Next Round"
+        GameAction.StartNextRound -> if (locale == ExplanationLocale.BN) "পরের রাউন্ড" else "Next Round"
     }
 }

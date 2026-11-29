@@ -151,6 +151,17 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
 
 Stopping criterion reached: **ALL 10 hard gates (`G1–G10`) PASS** and `SCORE` improvement stayed `< 0.5` across 3 consecutive iterations (`Iteration 9: +0.13`, `Iteration 10: +0.26`, `Iteration 11: -0.20 reverted`). Final clean `./scripts/verify.sh` verification confirmed `SCORE = 84.75 / 100.0`.
 
+---
+
+## UX, Plain-Language Explanations, Full Bangla (`বাংলা`), & Animation Upgrade (**10/10 Hard Gates PASS**, `SCORE: 84.57 / 100.0`)
+
+- **Goal**: Simplify UI navigation with modern HCI progressive disclosure (retaining 100% of engine features), rewrite explanations into plain conversational takeaways first, add complete offline English + Bangla (`বাংলা`) UI/explanation/review/glossary support with bundled `NotoSansBengaliUI` typography, and add smooth GPU-accelerated Compose animations honoring Reduce Motion.
+- **Changes**:
+  - `:skins`: bundled SIL OFL `NotoSansBengaliUI-Medium.ttf` and `NotoSansBengaliUI-Bold.ttf` with `SkinFonts.bengaliTypography(...)` (`+4.sp` line height for Bangla conjuncts/matras; keeps Latin deck typography on card corner indices).
+  - `:explain`: added `ExplanationLocale.BN`, `BanglaExplanationTemplates.kt`, `SimpleReasonFormatter.kt` (plain-language `simpleTitle`, `actionBadge`, `simpleReason`, and friendly `compactSummary`), simplified English templates and all 8 glossary entries in both EN and BN (`ExplanationQualityAuditor` `100%` pass rate across EN, BN, and ES; `0` false `"guaranteed"` claims).
+  - `:app` & `:cards`: streamlined Setup (1-tap `EN | বাংলা` switcher, animated crossfading fanned hero cards, quick presets + collapsible `"Customize seats & rules"` drawer), decluttered Table top bar + `TableOptionsSheet`, human-readable opponent trick progress bars, live-turn tappable Coach tip pill, 2-layer progressive `"Why?"` drawer (`Simple takeaway` + primary visual table + expandable `"Show detailed math & odds"`), 3-stat Match Review, Bengali digit formatting keeping card codes (`8♠`, `10♣`) clear, persisted locale in DataStore, and GPU-accelerated Compose animations (`AnimatedContent`, `AnimatedVisibility`, spring card lift/press/entry, smooth color transitions).
+- **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.428 MB <= 4.0 MB`, `universal = 1.522 MB <= 6.0 MB`, `AAB = 3.237 MB`, `AI p95 = 6.438 ms`, `G3 = 0` false claims, `EXPLANATION_QUALITY = 20/20`, `CODE_HEALTH = 9.77/10` with `100%` files `<= 380` lines, `UX = 5/5`). Verified visually across rendered EN & BN screenshots.
+
 
 
 

@@ -19,15 +19,26 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import com.spadewise.explain.CallEvRow
 import com.spadewise.explain.CardEvRow
+import com.spadewise.explain.ExplanationSection
+import com.spadewise.explain.ExplanationSectionKey
 import com.spadewise.explain.FormattedExplanation
 import com.spadewise.skins.LocalSkinTokens
 
 /**
- * Expandable Tutor "Why?" sheet displaying verified mathematical reasoning, tabular EV tables,
- * suit-length odds, inferred voids, turn-order context, and opponent notes.
+ * Progressive-disclosure Tutor "Why?" sheet:
+ * Layer 1 shows a warm, plain-language recommendation + clear decision table.
+ * Layer 2 expands smoothly to show full suit-length probability math, voids, and opponent profiles.
  */
 @Composable
-fun TutorInsightDrawer(explanation: FormattedExplanation?, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun TutorInsightDrawer(
+    explanation: FormattedExplanation?,
+    str: UiStrings,
+    showDetailedMath: Boolean,
+    reduceMotion: Boolean,
+    onToggleDetailedMath: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.sheet)
 
@@ -48,11 +59,11 @@ fun TutorInsightDrawer(explanation: FormattedExplanation?, onClose: () -> Unit, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             BasicText(
-                text = "Tutor reasoning",
+                text = str.tutorSheetTitle,
                 style = skin.typography.screenHeading.copy(color = skin.colors.textPrimary),
             )
             SpadeSecondaryButton(
-                text = "Close",
+                text = str.closeBtn,
                 onClick = onClose,
                 tag = "btn_close_tutor_drawer",
             )
@@ -60,48 +71,130 @@ fun TutorInsightDrawer(explanation: FormattedExplanation?, onClose: () -> Unit, 
 
         if (explanation == null) {
             BasicText(
-                text = "Tap Why? during your call or play turn to inspect suit-length math and EV tables.",
+                text = str.tutorEmptyHint,
                 style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
             )
             return
         }
 
-        BasicText(
-            text = explanation.headline,
-            style = skin.typography.sectionTitle.copy(color = skin.colors.accentPrimary),
-            modifier = Modifier.testTag("tutor_headline"),
-        )
+        SimpleTakeawayHero(explanation = explanation, str = str)
 
-        if (explanation.cardEvRows.isNotEmpty()) {
-            CardEvTable(rows = explanation.cardEvRows)
-        }
-
-        if (explanation.callEvRows.isNotEmpty()) {
+        val isPlayPhase = explanation.cardEvRows.isNotEmpty()
+        if (isPlayPhase) {
+            SpadeSectionHeading(str.bestCardsHeading)
+            CardEvTable(rows = explanation.cardEvRows, str = str)
+        } else if (explanation.callEvRows.isNotEmpty()) {
+            SpadeSectionHeading(str.compareCallsHeading)
             CallEvTable(
                 rows = explanation.callEvRows,
-                isPlayPhase = explanation.cardEvRows.isNotEmpty(),
+                isPlayPhase = false,
+                str = str,
+                reduceMotion = reduceMotion,
             )
         }
 
-        SpadeDivider()
+        val quickKeys = setOf(
+            ExplanationSectionKey.GUARANTEED_VS_PROBABLE,
+            ExplanationSectionKey.TURN_ORDER,
+        )
+        val quickSections = explanation.sections.filter { it.key in quickKeys }
+        val detailSections = explanation.sections.filter {
+            it.key !in quickKeys && it.key != ExplanationSectionKey.CANDIDATE_EV_TABLE
+        }
 
-        explanation.sections.forEach { sec ->
-            Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.xxs)) {
-                BasicText(
-                    text = sec.heading,
-                    style = skin.typography.labelMedium.copy(color = skin.colors.textPrimary),
-                )
-                BasicText(
-                    text = sec.body,
-                    style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
-                )
+        quickSections.forEach { sec -> ExplanationNoteBlock(sec, str) }
+
+        SpadeSecondaryButton(
+            text = if (showDetailedMath) str.hideMathBtn else str.showMathBtn,
+            onClick = onToggleDetailedMath,
+            highlighted = showDetailedMath,
+            tag = "btn_toggle_detailed_math",
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        SpadeAnimatedReveal(visible = showDetailedMath, reduceMotion = reduceMotion) {
+            Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.md)) {
+                if (isPlayPhase && explanation.callEvRows.isNotEmpty()) {
+                    SpadeSectionHeading(str.compareCallsHeading)
+                    CallEvTable(
+                        rows = explanation.callEvRows,
+                        isPlayPhase = true,
+                        str = str,
+                        reduceMotion = reduceMotion,
+                    )
+                }
+                detailSections.forEach { sec -> ExplanationNoteBlock(sec, str) }
             }
         }
     }
 }
 
 @Composable
-private fun CardEvTable(rows: List<CardEvRow>) {
+private fun SimpleTakeawayHero(explanation: FormattedExplanation, str: UiStrings) {
+    val skin = LocalSkinTokens.current
+    val shape = RoundedCornerShape(skin.radii.chip)
+    val badgeLower = explanation.actionBadge.lowercase()
+    val badgeBg = when {
+        badgeLower.contains("guaranteed") || badgeLower.contains("নিশ্চিত") -> skin.colors.statusSuccess
+        badgeLower.contains("save") || badgeLower.contains("বাঁচা") -> skin.colors.statusInfo
+        else -> skin.colors.accentPrimary
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(skin.colors.surfaceInset)
+            .border(skin.sizes.strokeHairline, skin.colors.accentPrimary, shape)
+            .padding(skin.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.sm),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BasicText(
+                text = str.digits(explanation.simpleTitle),
+                style = skin.typography.screenHeading.copy(color = skin.colors.accentPrimary),
+                modifier = Modifier.testTag("tutor_headline"),
+            )
+            if (explanation.actionBadge.isNotBlank()) {
+                SpadePillBadge(
+                    text = str.digits(explanation.actionBadge),
+                    containerColor = badgeBg,
+                    contentColor = skin.colors.onAccentPrimary,
+                )
+            }
+        }
+        BasicText(
+            text = str.quickTakeaway,
+            style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
+        )
+        BasicText(
+            text = str.digits(explanation.simpleReason),
+            style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
+        )
+    }
+}
+
+@Composable
+private fun ExplanationNoteBlock(sec: ExplanationSection, str: UiStrings) {
+    val skin = LocalSkinTokens.current
+    Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.xxs)) {
+        BasicText(
+            text = sec.heading,
+            style = skin.typography.labelMedium.copy(color = skin.colors.textPrimary),
+        )
+        BasicText(
+            text = str.digits(sec.body),
+            style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
+        )
+    }
+}
+
+@Composable
+private fun CardEvTable(rows: List<CardEvRow>, str: UiStrings) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.chip)
     Column(
@@ -115,22 +208,22 @@ private fun CardEvTable(rows: List<CardEvRow>) {
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             BasicText(
-                "Card",
+                str.colCard,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
                 modifier = Modifier.weight(0.24f),
             )
             BasicText(
-                "EV pts",
+                str.colAvgScore,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary, textAlign = TextAlign.End),
                 modifier = Modifier.weight(0.26f),
             )
             BasicText(
-                "Delta",
+                str.colDiff,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary, textAlign = TextAlign.End),
                 modifier = Modifier.weight(0.24f),
             )
             BasicText(
-                "Win trick",
+                str.colWinChance,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary, textAlign = TextAlign.End),
                 modifier = Modifier.weight(0.26f),
             )
@@ -146,12 +239,12 @@ private fun CardEvTable(rows: List<CardEvRow>) {
                     modifier = Modifier.weight(0.24f),
                 )
                 BasicText(
-                    row.expectedScoreText,
+                    str.digits(row.expectedScoreText),
                     style = skin.typography.tabularValue.copy(color = textColor, textAlign = TextAlign.End),
                     modifier = Modifier.weight(0.26f),
                 )
                 BasicText(
-                    row.deltaText,
+                    str.digits(row.deltaText),
                     style = skin.typography.tabularValue.copy(
                         color = skin.colors.textSecondary,
                         textAlign = TextAlign.End,
@@ -159,7 +252,7 @@ private fun CardEvTable(rows: List<CardEvRow>) {
                     modifier = Modifier.weight(0.24f),
                 )
                 BasicText(
-                    text = if (row.isGuaranteed) "Proven" else row.winTrickText,
+                    text = if (row.isGuaranteed) str.sureLabel else str.digits(row.winTrickText),
                     style = skin.typography.tabularValue.copy(
                         color = if (row.isGuaranteed) skin.colors.statusSuccess else skin.colors.textPrimary,
                         textAlign = TextAlign.End,
@@ -172,7 +265,7 @@ private fun CardEvTable(rows: List<CardEvRow>) {
 }
 
 @Composable
-private fun CallEvTable(rows: List<CallEvRow>, isPlayPhase: Boolean) {
+private fun CallEvTable(rows: List<CallEvRow>, isPlayPhase: Boolean, str: UiStrings, reduceMotion: Boolean) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.chip)
     Column(
@@ -182,47 +275,54 @@ private fun CallEvTable(rows: List<CallEvRow>, isPlayPhase: Boolean) {
             .clip(shape)
             .background(skin.colors.surfaceInset)
             .padding(skin.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.sm),
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             BasicText(
-                "Call",
+                str.colCall,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
                 modifier = Modifier.weight(0.38f),
             )
             BasicText(
-                "Expected pts",
+                str.colAvgScore,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary, textAlign = TextAlign.End),
                 modifier = Modifier.weight(0.32f),
             )
             BasicText(
-                "Make odds",
+                str.colMakeChance,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary, textAlign = TextAlign.End),
                 modifier = Modifier.weight(0.30f),
             )
         }
         SpadeDivider()
-        val tag = if (isPlayPhase) "(yours)" else "(best)"
+        val tag = if (isPlayPhase) "(${str.tagYours})" else "(${str.tagBest})"
         rows.forEach { row ->
             val color = if (row.isRecommended) skin.colors.accentPrimary else skin.colors.textPrimary
-            Row(modifier = Modifier.fillMaxWidth()) {
-                BasicText(
-                    text = if (row.isRecommended) "${row.call} $tag" else row.call.toString(),
-                    style = skin.typography.tabularValue.copy(color = color),
-                    modifier = Modifier.weight(0.38f),
-                )
-                BasicText(
-                    row.expectedScoreText,
-                    style = skin.typography.tabularValue.copy(color = color, textAlign = TextAlign.End),
-                    modifier = Modifier.weight(0.32f),
-                )
-                BasicText(
-                    row.makePctText,
-                    style = skin.typography.tabularValue.copy(
-                        color = skin.colors.textSecondary,
-                        textAlign = TextAlign.End,
-                    ),
-                    modifier = Modifier.weight(0.30f),
+            Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.xxs)) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    BasicText(
+                        text = str.digits(if (row.isRecommended) "${row.call} $tag" else row.call.toString()),
+                        style = skin.typography.tabularValue.copy(color = color),
+                        modifier = Modifier.weight(0.38f),
+                    )
+                    BasicText(
+                        str.digits(row.expectedScoreText),
+                        style = skin.typography.tabularValue.copy(color = color, textAlign = TextAlign.End),
+                        modifier = Modifier.weight(0.32f),
+                    )
+                    BasicText(
+                        str.digits(row.makePctText),
+                        style = skin.typography.tabularValue.copy(
+                            color = skin.colors.textSecondary,
+                            textAlign = TextAlign.End,
+                        ),
+                        modifier = Modifier.weight(0.30f),
+                    )
+                }
+                SpadeProgressBar(
+                    fraction = row.makeProbability.toFloat(),
+                    fillColor = if (row.isRecommended) skin.colors.accentPrimary else skin.colors.borderStrong,
+                    reduceMotion = reduceMotion,
                 )
             }
         }

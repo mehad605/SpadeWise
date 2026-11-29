@@ -1,24 +1,22 @@
 package com.spadewise.app
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -36,10 +34,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.spadewise.skins.LocalSkinTokens
-import com.spadewise.skins.SkinDefinition
 
 /**
- * Primary skin-tokenized call-to-action button honoring 48dp minimum touch target and tactile press scale.
+ * Primary skin-tokenized call-to-action button honoring 48dp minimum touch target and spring press feedback.
  */
 @Composable
 fun SpadePrimaryButton(
@@ -55,7 +52,7 @@ fun SpadePrimaryButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) skin.motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 100),
+        animationSpec = if (reduceMotion) tween(0) else spring(stiffness = Spring.StiffnessMedium),
         label = "primary_btn_scale",
     )
     val shape = RoundedCornerShape(skin.radii.button)
@@ -92,7 +89,7 @@ fun SpadePrimaryButton(
 }
 
 /**
- * Outlined secondary skin-tokenized button (48dp touch target, hairline skin border).
+ * Outlined secondary skin-tokenized button (48dp touch target, animated highlight & tactile press).
  */
 @Composable
 fun SpadeSecondaryButton(
@@ -104,17 +101,41 @@ fun SpadeSecondaryButton(
     tag: String = "",
 ) {
     val skin = LocalSkinTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) skin.motion.pressScale else 1f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+        label = "secondary_btn_scale",
+    )
     val shape = RoundedCornerShape(skin.radii.button)
-    val bg = if (highlighted) skin.colors.accentMuted else skin.colors.surfaceRaised
-    val borderColor = if (highlighted) skin.colors.accentPrimary else skin.colors.borderSubtle
+    val bg by animateColorAsState(
+        targetValue = if (highlighted) skin.colors.accentMuted else skin.colors.surfaceRaised,
+        animationSpec = tween(160),
+        label = "secondary_btn_bg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (highlighted) skin.colors.accentPrimary else skin.colors.borderSubtle,
+        animationSpec = tween(160),
+        label = "secondary_btn_border",
+    )
     Box(
         modifier = modifier
             .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
             .defaultMinSize(minWidth = skin.sizes.touchTargetMin, minHeight = skin.sizes.touchTargetMin)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(shape)
             .background(bg)
             .border(width = skin.sizes.strokeHairline, color = borderColor, shape = shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
             .semantics {
                 role = Role.Button
                 contentDescription = text
@@ -131,7 +152,7 @@ fun SpadeSecondaryButton(
 }
 
 /**
- * Selectable token chip with >= 48dp touch target and explicit selected semantics.
+ * Selectable token chip with >= 48dp touch target, smooth animated selection color, and semantics.
  */
 @Composable
 fun SpadeChoiceChip(
@@ -143,9 +164,21 @@ fun SpadeChoiceChip(
 ) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.chip)
-    val bg = if (isSelected) skin.colors.accentPrimary else skin.colors.surfaceRaised
-    val fg = if (isSelected) skin.colors.onAccentPrimary else skin.colors.textPrimary
-    val borderColor = if (isSelected) skin.colors.accentPrimary else skin.colors.borderSubtle
+    val bg by animateColorAsState(
+        targetValue = if (isSelected) skin.colors.accentPrimary else skin.colors.surfaceRaised,
+        animationSpec = tween(180),
+        label = "chip_bg",
+    )
+    val fg by animateColorAsState(
+        targetValue = if (isSelected) skin.colors.onAccentPrimary else skin.colors.textPrimary,
+        animationSpec = tween(180),
+        label = "chip_fg",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) skin.colors.accentPrimary else skin.colors.borderSubtle,
+        animationSpec = tween(180),
+        label = "chip_border",
+    )
     Box(
         modifier = modifier
             .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
@@ -171,7 +204,7 @@ fun SpadeChoiceChip(
 }
 
 /**
- * Clean toggle row with 48dp hit target, accessible state announcement, and no generic Material chrome clash.
+ * Clean toggle row with 48dp hit target, animated state pill, and accessible switch semantics.
  */
 @Composable
 fun SpadeToggleRow(
@@ -180,10 +213,22 @@ fun SpadeToggleRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    onLabel: String = "ON",
+    offLabel: String = "OFF",
     tag: String = "",
 ) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.chip)
+    val pillBg by animateColorAsState(
+        targetValue = if (checked) skin.colors.accentPrimary else skin.colors.surfaceInset,
+        animationSpec = tween(160),
+        label = "toggle_bg",
+    )
+    val pillFg by animateColorAsState(
+        targetValue = if (checked) skin.colors.onAccentPrimary else skin.colors.textSecondary,
+        animationSpec = tween(160),
+        label = "toggle_fg",
+    )
     Row(
         modifier = modifier
             .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
@@ -218,7 +263,7 @@ fun SpadeToggleRow(
         Box(
             modifier = Modifier
                 .clip(pillShape)
-                .background(if (checked) skin.colors.accentPrimary else skin.colors.surfaceInset)
+                .background(pillBg)
                 .border(
                     width = skin.sizes.strokeHairline,
                     color = if (checked) skin.colors.accentPrimary else skin.colors.borderSubtle,
@@ -227,86 +272,9 @@ fun SpadeToggleRow(
                 .padding(horizontal = skin.spacing.md, vertical = skin.spacing.xs),
         ) {
             BasicText(
-                text = if (checked) "ON" else "OFF",
-                style = skin.typography.tabularValue.copy(
-                    color = if (checked) skin.colors.onAccentPrimary else skin.colors.textSecondary,
-                ),
+                text = if (checked) onLabel else offLabel,
+                style = skin.typography.tabularValue.copy(color = pillFg),
             )
         }
-    }
-}
-
-/**
- * Quiet surface container (never nested inside another panel; obeys concentric radii and hairline borders).
- */
-@Composable
-fun SpadePanel(
-    modifier: Modifier = Modifier,
-    skin: SkinDefinition = LocalSkinTokens.current,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val shape = RoundedCornerShape(skin.radii.sheet)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(skin.colors.surfaceRaised)
-            .border(width = skin.sizes.strokeHairline, color = skin.colors.borderSubtle, shape = shape)
-            .padding(skin.spacing.lg),
-        verticalArrangement = Arrangement.spacedBy(skin.spacing.sm),
-        content = content,
-    )
-}
-
-/** Section heading without AI-slop eyebrow kickers or decorative numbers. */
-@Composable
-fun SpadeSectionHeading(text: String, modifier: Modifier = Modifier) {
-    val skin = LocalSkinTokens.current
-    BasicText(
-        text = text,
-        style = skin.typography.sectionTitle.copy(color = skin.colors.textPrimary),
-        modifier = modifier.padding(top = skin.spacing.sm),
-    )
-}
-
-/** Hairline horizontal divider sourced from skin border tokens. */
-@Composable
-fun SpadeDivider(modifier: Modifier = Modifier) {
-    val skin = LocalSkinTokens.current
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(skin.sizes.dividerThickness)
-            .background(skin.colors.borderSubtle),
-    )
-}
-
-/** Horizontally scrollable full-width chip/button strip using skin spacing tokens. */
-@Composable
-fun SpadeScrollableChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val skin = LocalSkinTokens.current
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs),
-        content = content,
-    )
-}
-
-/** Full-width label + trailing control row aligned vertically with skin typography. */
-@Composable
-fun SpadeLabeledRow(label: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit) {
-    val skin = LocalSkinTokens.current
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        BasicText(
-            text = label,
-            style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
-        )
-        trailing()
     }
 }

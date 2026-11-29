@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,20 +23,25 @@ data class PersistedSettings(
     val skinId: String = SkinRegistry.defaultSkin.id,
     val fourColorDeck: Boolean = false,
     val reduceMotion: Boolean = false,
+    val locale: ExplanationLocale = ExplanationLocale.EN,
     val matchHistory: List<MatchRecord> = emptyList(),
 )
 
 /**
- * Offline DataStore Preferences repository for skin selection, accessibility toggles, and history.
+ * Offline DataStore Preferences repository for skin selection, language, accessibility toggles, and history.
  */
 class AppPreferencesStore(private val context: Context) {
 
     /** Cold stream of persisted settings and match history. */
     val settingsFlow: Flow<PersistedSettings> = context.spadeWiseDataStore.data.map { prefs ->
+        val loc = prefs[KEY_LOCALE]?.let { code ->
+            ExplanationLocale.entries.firstOrNull { it.name == code }
+        } ?: ExplanationLocale.EN
         PersistedSettings(
             skinId = prefs[KEY_SKIN_ID] ?: SkinRegistry.defaultSkin.id,
             fourColorDeck = prefs[KEY_FOUR_COLOR] ?: false,
             reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
+            locale = loc,
             matchHistory = decodeHistory(prefs[KEY_HISTORY].orEmpty()),
         )
     }
@@ -55,6 +61,11 @@ class AppPreferencesStore(private val context: Context) {
         context.spadeWiseDataStore.edit { it[KEY_REDUCE_MOTION] = enabled }
     }
 
+    /** Saves the chosen app & explanation language. */
+    suspend fun saveLocale(locale: ExplanationLocale) {
+        context.spadeWiseDataStore.edit { it[KEY_LOCALE] = locale.name }
+    }
+
     /** Saves compact match history records offline. */
     suspend fun saveHistory(records: List<MatchRecord>) {
         context.spadeWiseDataStore.edit { it[KEY_HISTORY] = encodeHistory(records) }
@@ -64,6 +75,7 @@ class AppPreferencesStore(private val context: Context) {
         private val KEY_SKIN_ID = stringPreferencesKey("skin_id")
         private val KEY_FOUR_COLOR = booleanPreferencesKey("four_color_deck")
         private val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+        private val KEY_LOCALE = stringPreferencesKey("locale")
         private val KEY_HISTORY = stringPreferencesKey("match_history")
 
         internal fun encodeHistory(records: List<MatchRecord>): String = records.joinToString(";") { r ->

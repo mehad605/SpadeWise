@@ -32,6 +32,7 @@ class SpadeWiseViewModel(application: Application) : AndroidViewModel(applicatio
                 fourColorDeck = saved.fourColorDeck,
                 reduceMotion = saved.reduceMotion,
                 history = saved.matchHistory,
+                locale = saved.locale,
             )
         }
     }
@@ -54,6 +55,7 @@ class SpadeWiseViewModel(application: Application) : AndroidViewModel(applicatio
             is AppIntent.SelectSkin -> prefs.saveSkinId(next.skinId)
             is AppIntent.SetFourColorDeck -> prefs.saveFourColorDeck(next.fourColorDeck)
             is AppIntent.SetReduceMotion -> prefs.saveReduceMotion(next.reduceMotion)
+            is AppIntent.SetLocale -> prefs.saveLocale(next.locale)
             else -> Unit
         }
         if (next.matchHistory.size != prevHistorySize) {
@@ -68,7 +70,7 @@ class SpadeWiseViewModel(application: Application) : AndroidViewModel(applicatio
         val mode = current.seatModes.getOrElse(gs.currentPlayerIndex) { SeatControlMode.AI_OPPONENT }
         if (mode == SeatControlMode.AI_OPPONENT) {
             viewModelScope.launch {
-                delay(if (current.reduceMotion) 60L else 220L)
+                delay(if (current.reduceMotion) 60L else 260L)
                 val latest = controller.state
                 if (latest.screen == AppScreen.TABLE &&
                     latest.gameState === gs &&

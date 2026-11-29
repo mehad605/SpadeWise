@@ -1,5 +1,11 @@
 package com.spadewise.app
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,9 +27,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -40,13 +48,13 @@ import com.spadewise.skins.SkinDefinition
 import com.spadewise.skins.SkinRegistry
 
 /**
- * Setup & Skin Studio screen configuring every [com.spadewise.engine.RuleSet] parameter,
- * seat assignment, learning mode, accessibility options, and live physical-deck skin preview.
+ * Calm, progressive-disclosure Setup screen: 1-tap EN/বাংলা switcher, inviting hero CTA,
+ * deck skin picker, learning mode selector, and quick presets with an expandable rules drawer.
  */
 @Composable
 fun SetupScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modifier = Modifier) {
     val skin = LocalSkinTokens.current
-    val rules = state.ruleSet
+    val str = UiStringsCatalog.forLocale(state.locale)
 
     Box(modifier = modifier.fillMaxSize()) {
         ProceduralTableSurface(modifier = Modifier.fillMaxSize(), skin = skin)
@@ -58,156 +66,222 @@ fun SetupScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                 .padding(horizontal = skin.spacing.lg),
             verticalArrangement = Arrangement.spacedBy(skin.spacing.md),
         ) {
+            item(key = "top_bar") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = skin.spacing.sm),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SpadeLanguageToggle(
+                        locale = state.locale,
+                        onSelect = { onIntent(AppIntent.SetLocale(it)) },
+                    )
+                    SpadeSecondaryButton(
+                        text = str.glossary,
+                        onClick = { onIntent(AppIntent.OpenGlossary) },
+                        tag = "btn_glossary_top",
+                    )
+                }
+            }
+
             item(key = "hero") {
-                SetupHeroHeader(state = state, skin = skin, onIntent = onIntent)
+                SetupHeroPanel(state = state, skin = skin, str = str, onIntent = onIntent)
             }
 
             item(key = "skins") {
                 SkinGalleryStrip(
+                    title = str.deckStyle,
                     selectedSkinId = state.skinId,
                     onSelect = { onIntent(AppIntent.SelectSkin(it)) },
                 )
             }
 
             item(key = "learning") {
-                SpadePanel {
-                    SpadeSectionHeading("Teaching mode")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
-                    ) {
-                        LearningMode.entries.forEach { mode ->
-                            SpadeChoiceChip(
-                                label = mode.label,
-                                isSelected = state.learningMode == mode,
-                                onClick = { onIntent(AppIntent.SetLearningMode(mode)) },
-                                tag = "mode_${mode.name}",
-                            )
-                        }
-                    }
-                    BasicText(
-                        text = when (state.learningMode) {
-                            LearningMode.PLAY -> "Play freely and tap Why? any time for full Tutor reasoning."
-                            LearningMode.COACH -> "Live Tutor highlights the top call and card with EV reasoning."
-                            LearningMode.QUIZ -> "Pick your call or card first, then compare EV loss against the Tutor."
-                        },
-                        style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
-                    )
-                }
+                LearningModeCard(state = state, str = str, onIntent = onIntent)
             }
 
-            item(key = "seats") {
-                SeatsConfigurationPanel(state = state, onIntent = onIntent)
-            }
-
-            item(key = "ruleset_core") {
-                RuleSetCorePanel(rules = rules, onUpdate = { onIntent(AppIntent.UpdateRuleSet(it)) })
-            }
-
-            item(key = "ruleset_toggles") {
-                RuleSetTogglesPanel(state = state, onIntent = onIntent)
+            item(key = "match_setup") {
+                MatchSetupAccordionCard(state = state, str = str, onIntent = onIntent)
             }
 
             if (state.matchHistory.isNotEmpty()) {
                 item(key = "history") {
-                    RecentMatchesPanel(history = state.matchHistory)
+                    RecentMatchesPanel(history = state.matchHistory, str = str)
                 }
             }
 
-            item(key = "bottom_cta") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = skin.spacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
-                ) {
-                    SpadeSecondaryButton(
-                        text = "Glossary",
-                        onClick = { onIntent(AppIntent.OpenGlossary) },
-                        tag = "btn_open_glossary",
-                        modifier = Modifier.weight(0.38f),
-                    )
-                    SpadePrimaryButton(
-                        text = "Deal & Play",
-                        onClick = { onIntent(AppIntent.StartMatch) },
-                        reduceMotion = state.reduceMotion,
-                        tag = "btn_start_match",
-                        modifier = Modifier.weight(0.62f),
-                    )
-                }
+            item(key = "bottom_spacer") {
+                Box(modifier = Modifier.padding(bottom = skin.spacing.lg))
             }
         }
     }
 }
 
 @Composable
-private fun SetupHeroHeader(state: AppUiState, skin: SkinDefinition, onIntent: (AppIntent) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = skin.spacing.md),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = skin.spacing.md),
-            verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
+private fun SetupHeroPanel(state: AppUiState, skin: SkinDefinition, str: UiStrings, onIntent: (AppIntent) -> Unit) {
+    SpadePanel {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = skin.spacing.md),
+                verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
+            ) {
+                BasicText(
+                    text = str.appTitle,
+                    style = skin.typography.displayTitle.copy(color = skin.colors.textPrimary),
+                )
+                BasicText(
+                    text = str.appSubtitle,
+                    style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
+                )
+            }
+            AnimatedContent(
+                targetState = skin,
+                contentKey = { it.id },
+                transitionSpec = {
+                    val dur = if (state.reduceMotion) 0 else 220
+                    fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
+                },
+                label = "hero_cards_skin",
+            ) { previewSkin ->
+                Row(horizontalArrangement = Arrangement.spacedBy(previewSkin.spacing.xs)) {
+                    PlayingCardView(
+                        card = Card(Suit.SPADES, Rank.ACE),
+                        skin = previewSkin,
+                        fourColorDeck = state.fourColorDeck,
+                        reduceMotion = state.reduceMotion,
+                        cardWidth = previewSkin.sizes.trickCardWidth,
+                        cardHeight = previewSkin.sizes.trickCardHeight,
+                        modifier = Modifier.graphicsLayer { rotationZ = -4f },
+                    )
+                    PlayingCardView(
+                        card = null,
+                        faceDown = true,
+                        skin = previewSkin,
+                        reduceMotion = state.reduceMotion,
+                        cardWidth = previewSkin.sizes.trickCardWidth,
+                        cardHeight = previewSkin.sizes.trickCardHeight,
+                        modifier = Modifier.graphicsLayer { rotationZ = 5f },
+                    )
+                }
+            }
+        }
+
+        SpadePrimaryButton(
+            text = str.dealAndPlay,
+            onClick = { onIntent(AppIntent.StartMatch) },
+            reduceMotion = state.reduceMotion,
+            tag = "btn_start_match_top",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = skin.spacing.xs),
+        )
+    }
+}
+
+@Composable
+private fun LearningModeCard(state: AppUiState, str: UiStrings, onIntent: (AppIntent) -> Unit) {
+    val skin = LocalSkinTokens.current
+    SpadePanel {
+        SpadeSectionHeading(str.learningModeTitle)
+        SpadeScrollableChipRow {
+            LearningMode.entries.forEach { mode ->
+                SpadeChoiceChip(
+                    label = str.learningLabel(mode),
+                    isSelected = state.learningMode == mode,
+                    onClick = { onIntent(AppIntent.SetLearningMode(mode)) },
+                    tag = "mode_${mode.name}",
+                )
+            }
+        }
+        AnimatedContent(
+            targetState = state.learningMode,
+            transitionSpec = {
+                val dur = if (state.reduceMotion) 0 else 180
+                fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
+            },
+            label = "learning_mode_desc",
+        ) { mode ->
             BasicText(
-                text = "Call Bridge Tutor",
-                style = skin.typography.displayTitle.copy(color = skin.colors.textPrimary),
-            )
-            BasicText(
-                text = skin.tagline,
+                text = str.learningDesc(mode),
                 style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
-                modifier = Modifier.padding(top = skin.spacing.sm),
-            ) {
-                SpadePrimaryButton(
-                    text = "Deal & Play",
-                    onClick = { onIntent(AppIntent.StartMatch) },
-                    reduceMotion = state.reduceMotion,
-                    tag = "btn_start_match_top",
-                )
-                SpadeSecondaryButton(
-                    text = "Glossary",
-                    onClick = { onIntent(AppIntent.OpenGlossary) },
-                    tag = "btn_glossary_top",
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
-            PlayingCardView(
-                card = Card(Suit.SPADES, Rank.ACE),
-                skin = skin,
-                fourColorDeck = state.fourColorDeck,
-                reduceMotion = state.reduceMotion,
-                cardWidth = skin.sizes.trickCardWidth,
-                cardHeight = skin.sizes.trickCardHeight,
-            )
-            PlayingCardView(
-                card = null,
-                faceDown = true,
-                skin = skin,
-                reduceMotion = state.reduceMotion,
-                cardWidth = skin.sizes.trickCardWidth,
-                cardHeight = skin.sizes.trickCardHeight,
-            )
         }
     }
 }
 
 @Composable
-private fun SkinGalleryStrip(selectedSkinId: String, onSelect: (String) -> Unit) {
+private fun MatchSetupAccordionCard(state: AppUiState, str: UiStrings, onIntent: (AppIntent) -> Unit) {
+    val skin = LocalSkinTokens.current
+    val presets = listOf(
+        GamePreset.CLASSIC_4P to str.presetClassic,
+        GamePreset.QUICK_3RD to str.presetQuick,
+        GamePreset.STRICT_EXACT to str.presetStrict,
+    )
+    SpadePanel {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpadeSectionHeading(str.gameSetupTitle)
+            SpadePillBadge(
+                text = str.ruleSummary(state.ruleSet, state.locale),
+                containerColor = skin.colors.surfaceInset,
+                contentColor = skin.colors.accentPrimary,
+            )
+        }
+
+        SpadeScrollableChipRow {
+            presets.forEach { (preset, label) ->
+                val isActive = state.ruleSet == preset.toRuleSet()
+                SpadeChoiceChip(
+                    label = label,
+                    isSelected = isActive,
+                    onClick = { onIntent(AppIntent.ApplyPreset(preset)) },
+                    tag = "preset_${preset.name}",
+                )
+            }
+        }
+
+        SpadeSecondaryButton(
+            text = if (state.showCustomizeRules) str.customizeRulesHide else str.customizeRulesShow,
+            onClick = { onIntent(AppIntent.ToggleCustomizeRules) },
+            highlighted = state.showCustomizeRules,
+            tag = "btn_toggle_customize_rules",
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        SpadeAnimatedReveal(visible = state.showCustomizeRules, reduceMotion = state.reduceMotion) {
+            Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.md)) {
+                SpadeDivider()
+                SeatsConfigurationSection(state = state, str = str, onIntent = onIntent)
+                SpadeDivider()
+                RuleSetCoreSection(
+                    rules = state.ruleSet,
+                    str = str,
+                    locale = state.locale,
+                    onUpdate = { onIntent(AppIntent.UpdateRuleSet(it)) },
+                )
+                SpadeDivider()
+                RuleSetTogglesSection(state = state, str = str, onIntent = onIntent)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SkinGalleryStrip(title: String, selectedSkinId: String, onSelect: (String) -> Unit) {
     val activeSkin = LocalSkinTokens.current
     Column(verticalArrangement = Arrangement.spacedBy(activeSkin.spacing.sm)) {
-        SpadeSectionHeading("Physical deck skin")
+        SpadeSectionHeading(title)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -217,15 +291,25 @@ private fun SkinGalleryStrip(selectedSkinId: String, onSelect: (String) -> Unit)
             SkinRegistry.allSkins.forEach { candidate ->
                 val isSelected = candidate.id == selectedSkinId
                 val shape = RoundedCornerShape(activeSkin.radii.chip)
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) activeSkin.colors.accentMuted else activeSkin.colors.surfaceRaised,
+                    animationSpec = tween(180),
+                    label = "skin_chip_bg",
+                )
+                val borderCol by animateColorAsState(
+                    targetValue = if (isSelected) activeSkin.colors.accentPrimary else activeSkin.colors.borderSubtle,
+                    animationSpec = tween(180),
+                    label = "skin_chip_border",
+                )
                 Row(
                     modifier = Modifier
                         .testTag("skin_option_${candidate.id}")
                         .defaultMinSize(minHeight = activeSkin.sizes.touchTargetMin)
                         .clip(shape)
-                        .background(if (isSelected) activeSkin.colors.accentMuted else activeSkin.colors.surfaceRaised)
+                        .background(bg)
                         .border(
                             width = if (isSelected) activeSkin.sizes.strokeMedium else activeSkin.sizes.strokeHairline,
-                            color = if (isSelected) activeSkin.colors.accentPrimary else activeSkin.colors.borderSubtle,
+                            color = borderCol,
                             shape = shape,
                         )
                         .clickable { onSelect(candidate.id) }

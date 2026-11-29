@@ -8,12 +8,13 @@ An offline-first Android app (Kotlin + Jetpack Compose) that teaches **Call Brid
 
 - **Configurable Call Bridge Engine (`:engine`)**: Immutable `RuleSet` supporting **2–6 players**, random out-of-play card removal (`52 % n`), permanent Spades trump, directional play (clockwise / anticlockwise), independent under/over tolerance windows (`[call, call + overTol]`), optional redeals, toggleable play constraints (follow suit, must trump when void, must beat current winner), and first-to-X or best-of-N scoring. Fully seedable and byte-for-byte deterministic.
 - **Mathematically Sound Tutor AI (`:tutor`)**: Belief-state tracking (proven voids, must-beat rank caps, removed cards, multi-round & online in-round opponent profiling), bitmask PIMC search under mixed opponent policies (`FastPlayout`), exact 6-card bitmask best-response `EndgameSolver`, an offline-trained `~10 KB` call-conditioned residual calibration & bid-EV MLP (`SelfPlayBidModel`), and a formal **`ClaimsEngine`** that guarantees **0 false `"guaranteed"` claims** (e.g. `A♥` is never claimed guaranteed while unseen Spades remain).
-- **Structured Explanations & Teaching Modes (`:explain`, `:app`)**:
+- **Plain-Language Explanations, Teaching Modes & Full Bangla (`বাংলা`) + English Support (`:explain`, `:app`)**:
+  - **1-tap `EN | বাংলা` switching**: Instant bilingual UI, Coach tips, `"Why?"` explanations, Post-Game Review, and strategy Guide with offline bundled `NotoSansBengaliUI` typography and persisted locale preference.
+  - **Calm, progressive-disclosure HCI UI**: Streamlined Setup with one-tap presets (`Classic 4P` / `Quick 3 Rd` / `Strict Exact`) and a collapsible `"Customize seats & rules"` drawer keeping 100% of engine rules accessible; decluttered Table top bar with a consolidated Table Options sheet; human-readable opponent trick progress bars; smooth GPU-accelerated Compose animations honoring Reduce Motion.
   - **Per-seat control**: Human, AI-Opponent, or *Tutor plays my hand* (switchable mid-game).
-  - **Coach Mode**: Highlights the Tutor's recommended call/card with live EV deltas.
-  - **Quiz Mode**: Pick your move first, then compare your EV against the Tutor before committing.
-  - **1-tap `"Why?"` Drawer**: Guaranteed vs probable tricks, exact hypergeometric suit-length & void odds, inferred voids, turn-order/seat effect, neighbouring Call EV table, top-3 candidate Card EV table, and opponent tendencies (EN & ES bundles).
-  - **Post-Game Review & Glossary**: Per-move EV loss, blunder/inaccuracy filtering, and offline strategy glossary.
+  - **Coach Hints & Quiz Me**: Live card-lift highlights with tappable Coach tips, or pick your move first and compare EV against the Tutor before committing.
+  - **1-tap `"Why?"` Drawer**: Conversational zero-jargon **Simple takeaway** + clean visual comparison table upfront, with an expandable **"Show detailed math & odds"** drawer for exact hypergeometric suit-length math, inferred voids, and opponent profiles (EN, BN, & ES bundles).
+  - **Post-Game Review & Guide**: 3-stat match summary, blunder/slip filters, expandable plain-language coaching, and offline strategy guide.
 - **Accessibility & Offline Purity**:
   - Zero `INTERNET` permission, zero analytics, zero ads, zero accounts.
   - WCAG AA contrast (`>= 4.5:1`) verified programmatically on every skin.
@@ -33,11 +34,15 @@ Every skin defines its own material finish, AGSL `RuntimeShader` specular shimme
 | :---: | :---: | :---: | :---: |
 | ![Winter Holly](docs/screenshots/skins/christmas_deck.png) | ![Weathered Slate](docs/screenshots/skins/graveyard_deck.png) | ![Cathedral Gothic](docs/screenshots/skins/gothic_deck.png) | ![Neon Circuit](docs/screenshots/skins/cyberpunk_deck.png) |
 
-### In-App Screens (Table, 1-Tap Tutor Reasoning, Post-Game Review, Setup)
+### In-App Screens (English & Bangla — Table, 1-Tap `"Why?"`, Review, Setup)
 
 | Live Table (`classic_gold_foil`) | 1-Tap `"Why?"` Tutor Sheet | Post-Game Review | Setup (`graveyard`) |
 | :---: | :---: | :---: | :---: |
 | ![Table](docs/screenshots/app/classic_gold_foil_table.png) | ![Tutor](docs/screenshots/app/classic_gold_foil_tutor.png) | ![Review](docs/screenshots/app/classic_gold_foil_review.png) | ![Setup](docs/screenshots/app/graveyard_setup.png) |
+
+| বাংলা সেটআপ | বাংলা টেবিল | বাংলা "কেন?" ব্যাখ্যা | বাংলা খেলা বিশ্লেষণ |
+| :---: | :---: | :---: | :---: |
+| ![BN Setup](docs/screenshots/app/bn_preview/bn_setup.png) | ![BN Table](docs/screenshots/app/bn_preview/bn_table.png) | ![BN Tutor](docs/screenshots/app/bn_preview/bn_tutor_bid.png) | ![BN Review](docs/screenshots/app/bn_preview/bn_review.png) |
 
 ---
 

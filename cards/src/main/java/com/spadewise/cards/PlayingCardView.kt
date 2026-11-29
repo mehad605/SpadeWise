@@ -1,7 +1,9 @@
 package com.spadewise.cards
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -78,16 +80,15 @@ fun PlayingCardView(
     )
     val shaderHolder = MaterialShimmer.rememberFoilShaderOrNull()
 
-    val animDuration = if (reduceMotion) skin.motion.reducedMotionFadeMs else skin.motion.playDurationMs
-    val liftDp by animateDpAsState(
-        targetValue = if (isSelected) skin.sizes.handSelectedLift else skin.spacing.none,
-        animationSpec = tween(durationMillis = animDuration),
-        label = "card_lift",
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null && isPlayable) skin.motion.pressScale else 1f,
-        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 110),
-        label = "card_press_scale",
+    val motion = rememberCardMotionValues(
+        skin = skin,
+        faceDown = faceDown,
+        isPlayable = isPlayable,
+        isSelected = isSelected,
+        isHighlightedBest = isHighlightedBest,
+        pressed = pressed,
+        clickable = onClick != null,
+        reduceMotion = reduceMotion,
     )
 
     val spoken = buildCardSemanticsLabel(card, faceDown, isPlayable, isHighlightedBest)
@@ -106,10 +107,10 @@ fun PlayingCardView(
         modifier = modifier
             .size(width = cardWidth, height = cardHeight)
             .graphicsLayer {
-                translationY = if (reduceMotion) 0f else -liftDp.toPx()
-                scaleX = scale
-                scaleY = scale
-                alpha = if (!faceDown && !isPlayable) 0.56f else 1f
+                translationY = if (reduceMotion) 0f else -motion.liftDp.toPx()
+                scaleX = motion.scale
+                scaleY = motion.scale
+                alpha = motion.alpha
             }
             .then(clickMod)
             .clearAndSetSemantics {
@@ -157,6 +158,51 @@ fun PlayingCardView(
             )
         }
     }
+}
+
+private data class CardMotionValues(val liftDp: Dp, val scale: Float, val alpha: Float)
+
+@Composable
+private fun rememberCardMotionValues(
+    skin: SkinDefinition,
+    faceDown: Boolean,
+    isPlayable: Boolean,
+    isSelected: Boolean,
+    isHighlightedBest: Boolean,
+    pressed: Boolean,
+    clickable: Boolean,
+    reduceMotion: Boolean,
+): CardMotionValues {
+    val targetLift = when {
+        isSelected -> skin.sizes.handSelectedLift
+        isHighlightedBest && clickable -> skin.sizes.handSelectedLift / 2f
+        else -> skin.spacing.none
+    }
+    val liftDp by animateDpAsState(
+        targetValue = targetLift,
+        animationSpec = if (reduceMotion) {
+            tween(durationMillis = skin.motion.reducedMotionFadeMs)
+        } else {
+            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+        },
+        label = "card_lift",
+    )
+    val targetScale = when {
+        pressed && clickable && isPlayable -> skin.motion.pressScale
+        isHighlightedBest && clickable && !reduceMotion -> 1.03f
+        else -> 1f
+    }
+    val scale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = if (reduceMotion) tween(0) else spring(stiffness = Spring.StiffnessMedium),
+        label = "card_press_scale",
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (!faceDown && !isPlayable) 0.56f else 1f,
+        animationSpec = tween(durationMillis = if (reduceMotion) 0 else 180),
+        label = "card_alpha",
+    )
+    return CardMotionValues(liftDp = liftDp, scale = scale, alpha = alpha)
 }
 
 @Composable

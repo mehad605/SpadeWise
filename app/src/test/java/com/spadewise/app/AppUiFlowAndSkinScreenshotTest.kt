@@ -15,6 +15,7 @@ import com.spadewise.engine.GameEndCondition
 import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
 import com.spadewise.engine.RuleSet
+import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 import com.spadewise.tutor.TutorEngine
 import org.junit.Assert.assertEquals
@@ -198,6 +199,110 @@ class AppUiFlowAndSkinScreenshotTest {
             }
         }
         assertEquals(SkinRegistry.allSkins.size * screenFixtures.size, count)
+    }
+
+    @Test
+    fun `bangla locale switches seamlessly and renders crisp Bangla screenshots for every screen`() {
+        val outDir = File(resolveAppScreenshotDir(), "bn_preview")
+        outDir.mkdirs()
+
+        val controller = GameSessionController(
+            tutorEngine = TutorEngine(defaultCallRollouts = 16, defaultPlayWorlds = 16, defaultBudgetMs = 40L),
+            initialState = AppUiState(
+                ruleSet = RuleSet(
+                    playerCount = 4,
+                    startingPlayerIndex = 0,
+                    gameEndCondition = GameEndCondition.BestOfRounds(1),
+                ),
+                reduceMotion = true,
+                learningMode = LearningMode.COACH,
+            ),
+        )
+        var uiState by mutableStateOf(controller.state)
+        composeRule.setContent {
+            SpadeWiseAppRoot(
+                state = uiState,
+                onIntent = { uiState = controller.dispatch(it) },
+            )
+        }
+
+        // Switch to Bangla in 1 tap from Setup
+        composeRule.onNodeWithTag("btn_lang_bn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(ExplanationLocale.BN, uiState.locale)
+        assertEquals(AppUiState.DEFAULT_NAMES_BN, uiState.playerNames)
+        saveShot(File(outDir, "bn_setup.png"))
+
+        // Expand custom settings accordion to verify all rules remain accessible
+        composeRule.onNodeWithTag("btn_toggle_customize_rules").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_setup_expanded.png"))
+        composeRule.onNodeWithTag("btn_toggle_customize_rules").performClick()
+        composeRule.waitForIdle()
+
+        // Start match and capture Bangla bidding + Why? drawer
+        composeRule.onNodeWithTag("btn_start_match_top").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_bidding.png"))
+
+        composeRule.onNodeWithTag("btn_why_tutor").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_tutor_bid.png"))
+        composeRule.onNodeWithTag("tutor_insight_drawer").assertIsDisplayed()
+        composeRule.onNodeWithTag("tutor_call_ev_table").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("btn_close_tutor_drawer").performClick()
+        composeRule.waitForIdle()
+
+        // Bid and enter card play
+        composeRule.onNodeWithTag("bid_call_3").performClick()
+        composeRule.waitForIdle()
+        while (uiState.gameState?.phase == GamePhase.BIDDING) {
+            composeRule.onNodeWithTag("btn_step_turn").performClick()
+            composeRule.waitForIdle()
+        }
+        val firstCard = GameEngine.legalMoves(uiState.gameState!!).first()
+        composeRule.onNodeWithTag("hand_card_${firstCard.code}").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_step_turn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_step_turn").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_table.png"))
+
+        // Open Table Options menu
+        composeRule.onNodeWithTag("btn_table_menu").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_table_options.png"))
+        composeRule.onNodeWithTag("btn_close_table_menu").performClick()
+        composeRule.waitForIdle()
+
+        // Open Why? during play & expand detailed math
+        composeRule.onNodeWithTag("btn_why_tutor").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_tutor_play.png"))
+        composeRule.onNodeWithTag("btn_toggle_detailed_math").performClick()
+        composeRule.waitForIdle()
+        saveShot(File(outDir, "bn_tutor_play_math.png"))
+        composeRule.onNodeWithTag("btn_close_tutor_drawer").performClick()
+        composeRule.waitForIdle()
+
+        // Open Review & Glossary in Bangla
+        composeRule.runOnIdle { uiState = controller.dispatch(AppIntent.OpenReview) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("review_screen_list").assertIsDisplayed()
+        saveShot(File(outDir, "bn_review.png"))
+
+        composeRule.runOnIdle { uiState = controller.dispatch(AppIntent.OpenGlossary) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("glossary_screen_list").assertIsDisplayed()
+        saveShot(File(outDir, "bn_glossary.png"))
+    }
+
+    private fun saveShot(file: File) {
+        val bmp = captureBitmap(composeRule.activity.window.decorView)
+        FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 95, it) }
+        assertTrue("Expected non-empty screenshot ${file.name}", file.length() > 5_000L)
     }
 
     private fun captureBitmap(view: View): Bitmap {

@@ -6,15 +6,43 @@ import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
 import com.spadewise.explain.ExplanationBuilder
+import com.spadewise.explain.ExplanationLocale
 import com.spadewise.tutor.TutorEngine
 import kotlin.math.round
 
 /**
- * Pure helper routines extracted from [GameSessionController] for Quiz mode comparisons
- * and match-completion record creation.
+ * Pure helper routines extracted from [GameSessionController] for Quiz mode comparisons,
+ * locale switching, call stamps, and match-completion record creation.
  */
 internal object SessionQuizAndReview {
     private const val MAX_HISTORY: Int = 20
+
+    fun reformatForLocale(current: AppUiState, locale: ExplanationLocale): AppUiState {
+        val updatedNames = when {
+            locale == ExplanationLocale.BN && current.playerNames == AppUiState.DEFAULT_NAMES ->
+                AppUiState.DEFAULT_NAMES_BN
+            locale != ExplanationLocale.BN && current.playerNames == AppUiState.DEFAULT_NAMES_BN ->
+                AppUiState.DEFAULT_NAMES
+            else -> current.playerNames
+        }
+        val namesSlice = updatedNames.take(current.ruleSet.playerCount)
+        val formatted = current.activeInsight?.let { ExplanationBuilder.format(it, namesSlice, locale) }
+        return current.copy(locale = locale, playerNames = updatedNames, activeExplanation = formatted)
+    }
+
+    fun buildCallStamp(action: GameAction, names: List<String>, current: AppUiState): String? = when (action) {
+        is GameAction.PlaceCall -> {
+            val seatName = names.getOrElse(action.playerIndex) { "Seat" }
+            val str = UiStringsCatalog.forLocale(current.locale)
+            if (current.locale == ExplanationLocale.BN) {
+                str.digits("$seatName ${action.call} কল করেছে")
+            } else {
+                "$seatName called ${action.call}"
+            }
+        }
+        is GameAction.PlayCard -> null
+        else -> current.lastCallStampText
+    }
 
     fun buildCallQuizState(
         current: AppUiState,

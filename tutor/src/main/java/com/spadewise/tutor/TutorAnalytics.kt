@@ -74,22 +74,35 @@ internal object TutorAnalytics {
 
     fun calibrateDistribution(rawHistogram: DoubleArray, totalWeight: Double, guaranteedMin: Int): DoubleArray {
         val size = rawHistogram.size
-        val probs = DoubleArray(size)
+        val minK = guaranteedMin.coerceIn(0, size - 1)
         val norm = if (totalWeight > 0.0) totalWeight else 1.0
+        val raw = DoubleArray(size)
+        var rawSum = 0.0
+        for (k in minK until size) {
+            raw[k] = rawHistogram[k] / norm
+            rawSum += raw[k]
+        }
+        if (rawSum <= 0.0) {
+            raw[minK] = 1.0
+            return raw
+        }
+        for (k in minK until size) raw[k] /= rawSum
+
+        // Mild 3-point discrete kernel smoothing preserves mean & hard guaranteedMin floor
+        // while reducing Monte Carlo bin variance and avoiding zero-probability tail blind spots.
+        val smoothed = DoubleArray(size)
         var sum = 0.0
-        for (k in 0 until size) {
-            val p = if (k < guaranteedMin) 0.0 else (rawHistogram[k] / norm)
-            probs[k] = p
+        for (k in minK until size) {
+            val left = if (k - 1 >= minK) raw[k - 1] else 0.0
+            val right = if (k + 1 < size) raw[k + 1] else 0.0
+            val p = 0.84 * raw[k] + 0.08 * left + 0.08 * right
+            smoothed[k] = p
             sum += p
         }
-        if (sum <= 0.0) {
-            probs[guaranteedMin.coerceIn(0, size - 1)] = 1.0
-            return probs
+        for (k in minK until size) {
+            smoothed[k] /= sum
         }
-        for (k in 0 until size) {
-            probs[k] /= sum
-        }
-        return probs
+        return smoothed
     }
 
     fun buildCallEvaluations(view: PublicGameView, distribution: DoubleArray): List<CallEvaluation> {

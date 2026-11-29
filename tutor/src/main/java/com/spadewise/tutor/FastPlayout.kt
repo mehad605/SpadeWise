@@ -207,9 +207,12 @@ object FastPlayout {
             return pickRandomBit(legalMask, rng)
         }
 
+        val othersMask = remainingAllMask and handMask.inv()
+        val forcedBossSpades = countTopUnbeatableSpades(handMask, othersMask)
         val atOverCap = targetCall > 0 && tricksWon >= targetCall + overTolerance
+        val trappedNearCap = targetCall > 0 && (tricksWon + forcedBossSpades) > targetCall + overTolerance
         val alreadyMade = targetCall > 0 && tricksWon >= targetCall
-        val wantToDuck = atOverCap || (policy == BotPolicy.CAUTIOUS && alreadyMade)
+        val wantToDuck = atOverCap || trappedNearCap || (policy == BotPolicy.CAUTIOUS && alreadyMade)
 
         return if (leadSuit < 0) {
             chooseLeadCard(
@@ -232,9 +235,22 @@ object FastPlayout {
         }
     }
 
+    private fun countTopUnbeatableSpades(handMask: Long, othersMask: Long): Int {
+        val mySpades = (handMask ushr SPADES_SHIFT) and SUIT_MASK
+        if (mySpades == 0L) return 0
+        val otherSpades = (othersMask ushr SPADES_SHIFT) and SUIT_MASK
+        val highestOther = if (otherSpades == 0L) -1 else highestRankIndex(otherSpades)
+        val aboveMask = if (highestOther >= RANKS_PER_SUIT - 1) {
+            0L
+        } else {
+            mySpades and ((SUIT_MASK shl (highestOther + 1)) and SUIT_MASK)
+        }
+        return java.lang.Long.bitCount(aboveMask)
+    }
+
     private fun chooseLeadCard(policy: BotPolicy, legalMask: Long, remainingAllMask: Long, wantToDuck: Boolean): Int {
-        if (wantToDuck) return lowestRankCard(legalMask, preferNonTrump = true)
         val othersMask = remainingAllMask and legalMask.inv()
+        if (wantToDuck) return chooseDuckLeadCard(legalMask, othersMask)
         val sideBoss = findSafeSideBoss(policy, legalMask, othersMask)
         if (sideBoss >= 0) return sideBoss
         val spadeBoss = findBossSpadeLead(legalMask, othersMask)
@@ -246,6 +262,32 @@ object FastPlayout {
         } else {
             lowestRankCard(legalMask, preferNonTrump = true)
         }
+    }
+
+    private fun chooseDuckLeadCard(legalMask: Long, othersMask: Long): Int {
+        // When ducking on lead, shed the highest non-boss card that an opponent can beat
+        // so it won't accidentally win a later trick; otherwise lead our lowest card.
+        var bestLoser = -1
+        var bestRank = -1
+        val pool = if ((legalMask and SPADES_FULL_MASK.inv()) != 0L) {
+            legalMask and SPADES_FULL_MASK.inv()
+        } else {
+            legalMask
+        }
+        var m = pool
+        while (m != 0L) {
+            val id = java.lang.Long.numberOfTrailingZeros(m)
+            val suit = id / RANKS_PER_SUIT
+            val rank = id % RANKS_PER_SUIT
+            val oppSuit = (othersMask ushr (suit * RANKS_PER_SUIT)) and SUIT_MASK
+            val oppTop = if (oppSuit == 0L) -1 else highestRankIndex(oppSuit)
+            if (oppTop > rank && rank > bestRank) {
+                bestRank = rank
+                bestLoser = id
+            }
+            m = m and (m - 1L)
+        }
+        return if (bestLoser >= 0) bestLoser else lowestRankCard(legalMask, preferNonTrump = true)
     }
 
     private fun findSafeSideBoss(policy: BotPolicy, legalMask: Long, othersMask: Long): Int {
@@ -293,6 +335,9 @@ object FastPlayout {
             val suitBits = (legalMask ushr (s * RANKS_PER_SUIT)) and SUIT_MASK
             val cnt = java.lang.Long.bitCount(suitBits)
             if (cnt in 1 until shortestLen) {
+                val lowRank = java.lang.Long.numberOfTrailingZeros(suitBits)
+                // Avoid exposing an unbacked singleton King/Queen/Jack into an opponent Ace
+                if (cnt == 1 && lowRank >= 9) continue
                 shortestLen = cnt
                 shortestSuit = s
             }

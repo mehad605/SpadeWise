@@ -26,3 +26,15 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - `DESIGN`: `8.61 / 10.0` (`8.26 / 10` avg visual rubric across 8 skins)
   - `UX`: `5.00 / 5.0` (`100%` pass, 1 tap to `"Why?"`)
 - **Key pre-baseline fix**: Real HWUI profiling on `warden_api30` caught 60 FPS card re-tessellation (`p95 = 26 ms`, `9 MB` GPU scratch texture churn). Switched `PlayingCardView` to `drawWithCache` static artwork + hardware-clipped `LocalSharedShimmerPhase` overlay, switched hand to `LazyRow`, and cached `TableSurfaceRenderer` geometry — reducing active frame p95 to `4.05 ms` and heap to `25.47 MB`.
+
+---
+
+## Iteration 1 — `AI_STRENGTH: 23.59 -> 24.59`, `CALIBRATION: 6.41 -> 6.51` (`SCORE: 79.89 -> 80.99`, **KEPT**)
+
+- **Hypothesis**: Bidding rollouts truncated opponent/self estimated calls (`.toInt()`) and capped simulated Tutor tricks early, while raw 72-sample histograms suffered Monte Carlo variance and `FastPlayout` ignored forced boss-spade overtrick traps.
+- **Changes**:
+  - `TutorEngine.kt`: raised rollouts (`72/56 -> 180/104`), added call-conditioned top-3 bid refinement (`refineTopCallEvaluations`), disabled candidate pruning in 5-card endgames.
+  - `TutorAnalytics.kt`: added 3-point kernel smoothing strictly respecting the proven `guaranteedMin` floor (+ unit test in `TutorClaimsAndCalibrationTest.kt`).
+  - `FastPlayout.kt`: added proactive overtrick-trap avoidance (`tricksWon + forcedBossSpades > cap`), high-loser duck leads, and singleton-honor probe protection.
+- **Result**: All 10 hard gates **PASS** (`G3 = 0` false claims, `ECE = 0.00632`, `AI p95 = 2.76 ms <= 300 ms`). Tutor mean pts `2.4350 -> 2.4978` (+0.0628 pts/rd, make rate `92.49% -> 93.17%`), raw Brier `0.7170 -> 0.6970`, **SCORE `79.89 -> 80.99` (+1.10)**.
+

@@ -74,6 +74,17 @@ class TutorClaimsAndCalibrationTest {
     }
 
     @Test
+    fun `calibrated trick distribution assigns strictly zero probability below proven guaranteed floor`() {
+        val raw = doubleArrayOf(5.0, 10.0, 20.0, 40.0, 20.0, 5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        val dist = TutorAnalytics.calibrateDistribution(rawHistogram = raw, totalWeight = 100.0, guaranteedMin = 3)
+        assertEquals(0.0, dist[0], 1e-12)
+        assertEquals(0.0, dist[1], 1e-12)
+        assertEquals(0.0, dist[2], 1e-12)
+        assertEquals(1.0, dist.sum(), 1e-9)
+        assertTrue("Expected smoothed tail mass at k=6", dist[6] > 0.0)
+    }
+
+    @Test
     fun `fast playout legal moves match GameEngine identically across 5000 random trick states`() {
         val rng = DeterministicRng(42_4242L)
         val rulesVariants = listOf(

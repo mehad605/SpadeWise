@@ -8,6 +8,7 @@ import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
 import com.spadewise.engine.PublicGameView
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Pure Kotlin/JVM Call Bridge Tutor AI:
@@ -20,8 +21,8 @@ import kotlin.math.abs
  * Strictly adheres to the <= 300 ms time budget (default internal cap 160 ms).
  */
 class TutorEngine(
-    private val defaultCallRollouts: Int = 72,
-    private val defaultPlayWorlds: Int = 56,
+    private val defaultCallRollouts: Int = 180,
+    private val defaultPlayWorlds: Int = 104,
     private val defaultBudgetMs: Long = 160L,
 ) {
     /**
@@ -51,11 +52,11 @@ class TutorEngine(
             val world = worlds[wIdx]
             val estimatedCalls = IntArray(n) { seat ->
                 val announced = baseCalls[seat]
-                if (announced > 0) {
-                    announced
-                } else {
-                    BeliefSampler.estimateHandStrengthTricks(world.handMasks[seat], n)
-                        .toInt()
+                when {
+                    announced > 0 -> announced
+                    seat == view.viewerIndex -> handSize
+                    else -> BeliefSampler.estimateHandStrengthTricks(world.handMasks[seat], n)
+                        .roundToInt()
                         .coerceIn(view.ruleSet.minCall, view.ruleSet.maxCall)
                 }
             }
@@ -86,7 +87,18 @@ class TutorEngine(
         )
         val expectedTricks = TutorAnalytics.expectedTricksOf(distribution)
 
-        val evaluations = TutorAnalytics.buildCallEvaluations(view, distribution)
+        // Refine EV for the top 3 candidate calls via call-conditioned rollouts so over-cap ducking
+        // behavior is accurately reflected when deciding between neighboring calls!
+        val baseEvaluations = TutorAnalytics.buildCallEvaluations(view, distribution)
+        val evaluations = refineTopCallEvaluations(
+            view = view,
+            worlds = worlds,
+            profiles = profiles,
+            baseCalls = baseCalls,
+            baseEvaluations = baseEvaluations,
+            deadlineNs = deadlineNs,
+            rng = rng.derive(0x5151L),
+        )
         val bestEval = evaluations.maxWith(
             compareBy<CallEvaluation> { it.expectedScore }
                 .thenBy { it.makeProbability }
@@ -130,8 +142,17 @@ class TutorEngine(
         val legal = GameEngine.legalMovesForHand(view.viewerHand, view.currentTrick, view.ruleSet)
         require(legal.isNotEmpty()) { "No legal moves available for seat ${view.viewerIndex}" }
 
-        val candidates = TutorAnalytics.selectStrategicCandidates(legal, belief)
-        val worlds = BeliefSampler.sampleWorlds(belief, profiles, pickWorldCount(candidates.size), rng)
+        val candidates = if (view.viewerHand.size <= ENDGAME_EXACT_CARDS) {
+            legal
+        } else {
+            TutorAnalytics.selectStrategicCandidates(legal, belief)
+        }
+        val worlds = BeliefSampler.sampleWorlds(
+            belief = belief,
+            profiles = profiles,
+            count = pickWorldCount(candidates.size, view.viewerHand.size),
+            rng = rng,
+        )
         val (evals, distByCard) = evaluateAllPlayCandidates(
             view = view,
             belief = belief,
@@ -299,12 +320,88 @@ class TutorEngine(
         )
     }
 
-    private fun pickWorldCount(candidateCount: Int): Int = when {
-        candidateCount <= 1 -> 24
-        candidateCount <= 3 -> defaultPlayWorlds
-        candidateCount <= 6 -> (defaultPlayWorlds * 3) / 4
-        else -> defaultPlayWorlds / 2
-    }.coerceAtLeast(16)
+    private fun pickWorldCount(candidateCount: Int, handSize: Int): Int {
+        val base = when {
+            candidateCount <= 1 -> 32
+            handSize <= ENDGAME_EXACT_CARDS -> (defaultPlayWorlds * 5) / 4
+            candidateCount <= 3 -> defaultPlayWorlds
+            candidateCount <= 6 -> (defaultPlayWorlds * 3) / 4
+            else -> defaultPlayWorlds / 2
+        }
+        return base.coerceAtLeast(24)
+    }
+
+    @Suppress("LongParameterList")
+    private fun refineTopCallEvaluations(
+        view: PublicGameView,
+        worlds: List<SampledWorld>,
+        profiles: OpponentProfileStore,
+        baseCalls: IntArray,
+        baseEvaluations: List<CallEvaluation>,
+        deadlineNs: Long,
+        rng: DeterministicRng,
+    ): List<CallEvaluation> {
+        val topCalls = baseEvaluations.sortedByDescending { it.expectedScore }.take(3).map { it.call }.toSet()
+        val n = view.ruleSet.playerCount
+        val rules = view.ruleSet
+        val zeroTricks = IntArray(n)
+        val refineCount = minOf(worlds.size, CALL_REFINE_WORLDS)
+        val refinedByCall = HashMap<Int, CallEvaluation>(topCalls.size)
+
+        for (call in topCalls) {
+            if (System.nanoTime() >= deadlineNs) break
+            var sumEv = 0.0
+            var sumMake = 0.0
+            var sumUnder = 0.0
+            var sumOver = 0.0
+            var sumW = 0.0
+            val callRng = rng.derive(call.toLong() * 7919L)
+            for (wIdx in 0 until refineCount) {
+                val world = worlds[wIdx]
+                val targetCalls = IntArray(n) { seat ->
+                    when {
+                        seat == view.viewerIndex -> call
+                        baseCalls[seat] > 0 -> baseCalls[seat]
+                        else -> BeliefSampler.estimateHandStrengthTricks(world.handMasks[seat], n)
+                            .roundToInt()
+                            .coerceIn(rules.minCall, rules.maxCall)
+                    }
+                }
+                val policies = FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, callRng)
+                val tricks = FastPlayout.simulateRound(
+                    ruleSet = rules,
+                    initialHands = world.handMasks,
+                    initialTricksWon = zeroTricks,
+                    targetCalls = targetCalls,
+                    seatPolicies = policies,
+                    currentSeatStart = view.roundLeaderIndex,
+                    trickLeadSuitStart = -1,
+                    trickWinCardStart = -1,
+                    trickWinSeatStart = -1,
+                    trickPlaysCountStart = 0,
+                    focusSeat = view.viewerIndex,
+                    forcedFirstCardId = -1,
+                    rng = callRng,
+                )
+                val w = world.weight
+                sumEv += rules.scoreRound(call, tricks) * w
+                if (rules.classifyOutcome(call, tricks).isMade) sumMake += w
+                if (tricks < call - rules.underTolerance) sumUnder += w
+                if (tricks > call + rules.overTolerance) sumOver += w
+                sumW += w
+            }
+            if (sumW > 0.0) {
+                refinedByCall[call] = CallEvaluation(
+                    call = call,
+                    expectedScore = TutorAnalytics.round2(sumEv / sumW),
+                    makeProbability = (sumMake / sumW).coerceIn(0.0, 1.0),
+                    bustUnderProbability = (sumUnder / sumW).coerceIn(0.0, 1.0),
+                    bustOverProbability = (sumOver / sumW).coerceIn(0.0, 1.0),
+                )
+            }
+        }
+        return baseEvaluations.map { ev -> refinedByCall[ev.call] ?: ev }
+    }
 
     @Suppress("LongParameterList")
     private fun evaluateAllPlayCandidates(
@@ -458,8 +555,10 @@ class TutorEngine(
 
     companion object {
         private const val NANOS_PER_MS: Long = 1_000_000L
-        private const val MIN_ROLLOUTS: Int = 24
-        private const val MIN_WORLDS_PER_MOVE: Int = 12
+        private const val MIN_ROLLOUTS: Int = 36
+        private const val CALL_REFINE_WORLDS: Int = 96
+        private const val ENDGAME_EXACT_CARDS: Int = 5
+        private const val MIN_WORLDS_PER_MOVE: Int = 16
         private const val TOP_CANDIDATES_COUNT: Int = 3
         private const val CALL_SALT: Long = 0x1A2B3C4D5E6F7788L
         private const val PLAY_SALT: Long = 0x778899AABBCCDDEEL

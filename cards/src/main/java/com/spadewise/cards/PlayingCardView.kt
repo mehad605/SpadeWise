@@ -424,16 +424,18 @@ private fun DrawScope.drawCourtCardArtwork(
 
 private fun DrawScope.drawNumberedPipGrid(skin: SkinDefinition, card: Card, ink: androidx.compose.ui.graphics.Color) {
     val coords = PIP_COORDS[card.rank.strength] ?: return
-    val left = size.width * 0.29f
-    val right = size.width * 0.71f
-    val top = size.height * 0.22f
-    val bottom = size.height * 0.78f
+    val isDense = card.rank.strength >= 9
+    val left = size.width * (if (isDense) 0.33f else 0.30f)
+    val right = size.width * (if (isDense) 0.67f else 0.70f)
+    val top = size.height * (if (isDense) 0.25f else 0.22f)
+    val bottom = size.height * (if (isDense) 0.75f else 0.78f)
     val spanX = right - left
     val spanY = bottom - top
-    val baseScale = if (skin.suitGlyphStyle == com.spadewise.skins.SuitGlyphStyle.MINIMAL_OVERSIZED) 0.105f else 0.090f
+    val isOversized = skin.suitGlyphStyle == com.spadewise.skins.SuitGlyphStyle.MINIMAL_OVERSIZED
+    val baseScale = if (isOversized) 0.104f else 0.088f
     val densityFactor = when {
-        card.rank.strength >= 9 -> 0.70f
-        card.rank.strength >= 6 -> 0.84f
+        card.rank.strength >= 9 -> if (isOversized) 0.56f else 0.64f
+        card.rank.strength >= 6 -> if (isOversized) 0.76f else 0.82f
         else -> 1.0f
     }
     val pipR = min(size.width, size.height) * baseScale * densityFactor

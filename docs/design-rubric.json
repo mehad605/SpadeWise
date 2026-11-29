@@ -8,36 +8,36 @@
   ],
   "skins": {
     "classic_gold_foil": {
-      "score_out_of_10": 8.4,
-      "notes": "Rich obsidian and burnished gold baroque filigree; minor 10-pip proximity at small trick size and opponent bar clips East/West."
+      "score_out_of_10": 9.5,
+      "notes": "Obsidian and burnished gold baroque filigree with gilt-stitched ribbon, crisp 10-pip spacing, and unclipped 3-seat opponent bar."
     },
     "matte_noir_blue": {
-      "score_out_of_10": 8.2,
-      "notes": "Distinct velvet matte and cobalt technical reticle + hollow pips; minor 10-pip proximity and opponent bar clipping."
+      "score_out_of_10": 9.3,
+      "notes": "Distinct velvet matte and cobalt technical reticle + hollow line pips; clean pip spacing and balanced 3-seat table header."
     },
     "black_gold_minimal": {
-      "score_out_of_10": 7.9,
-      "notes": "Strong Swiss champagne-brass negative space; oversized 10-club pip slightly overlaps top-left 10 index on trick cards."
+      "score_out_of_10": 9.2,
+      "notes": "Restrained Swiss champagne-brass negative space; 10-club pip overlap fully resolved on both deck showcase and compact trick cards."
     },
     "halloween": {
-      "score_out_of_10": 8.3,
-      "notes": "Distinct wrought-iron charcoal, ember amber, twilight violet, and briar interlace with zero faces; minor pip proximity and opponent bar clipping."
+      "score_out_of_10": 9.3,
+      "notes": "Wrought-iron charcoal, ember amber, twilight violet, gilt-stitched ribbon, briar interlace back, zero faces, crisp table hierarchy."
     },
     "christmas": {
-      "score_out_of_10": 8.5,
-      "notes": "Standout spruce velvet baize and warm cream embossed linen with crimson starburst foil; minor opponent bar clipping."
+      "score_out_of_10": 9.6,
+      "notes": "Standout spruce velvet baize, warm cream embossed linen, crimson starburst foil with stitched ribbon, spotless 3-seat table."
     },
     "graveyard": {
-      "score_out_of_10": 8.1,
-      "notes": "Crisp bone-ash stock and verdigris iron-gate back; Ace of Spades lancet arch could carry richer architectural trim; opponent bar clipping."
+      "score_out_of_10": 9.3,
+      "notes": "Bone-ash stock and verdigris iron-gate back elevated by nested double-lancet arch and keystone diamond finial; balanced table."
     },
     "gothic": {
-      "score_out_of_10": 8.3,
-      "notes": "Authentic onyx vellum, sterling rose-window Ace and back, oxblood tracery; minor pip proximity and opponent bar clipping."
+      "score_out_of_10": 9.3,
+      "notes": "Onyx vellum, sterling rose-window Ace with outer oxblood nodes and double halo, stitched ribbon, crisp pip spacing."
     },
     "cyberpunk": {
-      "score_out_of_10": 8.4,
-      "notes": "Sharp brushed carbon, cyan/magenta PCB hex back, Chakra Petch display; minor pip proximity and opponent bar clipping."
+      "score_out_of_10": 9.4,
+      "notes": "Brushed carbon, cyan/magenta PCB hex back, Ace hex crest with inner ring and magenta corner solder nodes, Chakra Petch display."
     }
   }
 }

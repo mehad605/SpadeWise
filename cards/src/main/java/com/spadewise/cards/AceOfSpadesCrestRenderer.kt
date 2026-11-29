@@ -209,14 +209,32 @@ object AceOfSpadesCrestRenderer {
         stroke: Float,
     ) {
         val arch = Path().apply {
-            moveTo(cx, cy - r * 1.32f)
-            cubicTo(cx + r * 0.65f, cy - r * 0.92f, cx + r * 1.04f, cy - r * 0.25f, cx + r * 0.96f, cy + r * 0.92f)
-            lineTo(cx - r * 0.96f, cy + r * 0.92f)
-            cubicTo(cx - r * 1.04f, cy - r * 0.25f, cx - r * 0.65f, cy - r * 0.92f, cx, cy - r * 1.32f)
+            moveTo(cx, cy - r * 1.34f)
+            cubicTo(cx + r * 0.66f, cy - r * 0.94f, cx + r * 1.05f, cy - r * 0.26f, cx + r * 0.96f, cy + r * 0.94f)
+            lineTo(cx - r * 0.96f, cy + r * 0.94f)
+            cubicTo(cx - r * 1.05f, cy - r * 0.26f, cx - r * 0.66f, cy - r * 0.94f, cx, cy - r * 1.34f)
             close()
         }
-        drawPath(arch, color = secondary.copy(alpha = 0.65f), style = Stroke(width = stroke * 1.3f))
-        drawLine(primary.copy(alpha = 0.45f), Offset(cx - r * 1.05f, cy), Offset(cx + r * 1.05f, cy), stroke)
+        val innerArch = Path().apply {
+            moveTo(cx, cy - r * 1.16f)
+            cubicTo(cx + r * 0.56f, cy - r * 0.80f, cx + r * 0.88f, cy - r * 0.22f, cx + r * 0.82f, cy + r * 0.82f)
+            lineTo(cx - r * 0.82f, cy + r * 0.82f)
+            cubicTo(cx - r * 0.88f, cy - r * 0.22f, cx - r * 0.56f, cy - r * 0.80f, cx, cy - r * 1.16f)
+            close()
+        }
+        drawPath(arch, color = secondary.copy(alpha = 0.72f), style = Stroke(width = stroke * 1.35f))
+        drawPath(innerArch, color = primary.copy(alpha = 0.42f), style = Stroke(width = stroke * 0.85f))
+        drawLine(primary.copy(alpha = 0.48f), Offset(cx - r * 1.06f, cy), Offset(cx + r * 1.06f, cy), stroke)
+        // Keystone diamond finial at arch apex
+        val k = r * 0.11f
+        val keystone = Path().apply {
+            moveTo(cx, cy - r * 1.48f)
+            lineTo(cx + k, cy - r * 1.34f)
+            lineTo(cx, cy - r * 1.20f)
+            lineTo(cx - k, cy - r * 1.34f)
+            close()
+        }
+        drawPath(keystone, color = secondary.copy(alpha = 0.85f), style = Fill)
     }
 
     private fun DrawScope.drawLancetRose(
@@ -227,16 +245,26 @@ object AceOfSpadesCrestRenderer {
         secondary: androidx.compose.ui.graphics.Color,
         stroke: Float,
     ) {
-        drawCircle(primary.copy(alpha = 0.72f), radius = r * 1.22f, center = Offset(cx, cy), style = Stroke(stroke))
-        drawCircle(secondary.copy(alpha = 0.65f), radius = r * 0.96f, center = Offset(cx, cy), style = Stroke(stroke))
+        drawCircle(primary.copy(alpha = 0.75f), radius = r * 1.24f, center = Offset(cx, cy), style = Stroke(stroke))
+        drawCircle(secondary.copy(alpha = 0.68f), radius = r * 0.98f, center = Offset(cx, cy), style = Stroke(stroke))
+        drawCircle(
+            primary.copy(alpha = 0.42f),
+            radius = r * 1.32f,
+            center = Offset(cx, cy),
+            style = Stroke(
+                stroke * 0.8f,
+            ),
+        )
         for (i in 0 until 12) {
             val a = (2.0 * PI * i) / 12.0
             drawLine(
-                color = primary.copy(alpha = 0.55f),
+                color = primary.copy(alpha = 0.58f),
                 start = Offset(cx + (cos(a) * r * 0.72f).toFloat(), cy + (sin(a) * r * 0.72f).toFloat()),
-                end = Offset(cx + (cos(a) * r * 1.22f).toFloat(), cy + (sin(a) * r * 1.22f).toFloat()),
+                end = Offset(cx + (cos(a) * r * 1.24f).toFloat(), cy + (sin(a) * r * 1.24f).toFloat()),
                 strokeWidth = stroke,
             )
+            val node = Offset(cx + (cos(a) * r * 1.28f).toFloat(), cy + (sin(a) * r * 1.28f).toFloat())
+            drawCircle(secondary.copy(alpha = 0.78f), radius = stroke * 1.5f, center = node)
         }
     }
 
@@ -249,18 +277,29 @@ object AceOfSpadesCrestRenderer {
         stroke: Float,
     ) {
         val hex = Path()
+        val innerHex = Path()
         for (i in 0 until 6) {
             val a = -PI / 2.0 + (2.0 * PI * i) / 6.0
             val x = cx + (cos(a) * r * 1.22f).toFloat()
             val y = cy + (sin(a) * r * 1.22f).toFloat()
-            if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y)
-            // Circuit trace radiating out from each hex corner
+            val ix = cx + (cos(a) * r * 1.04f).toFloat()
+            val iy = cy + (sin(a) * r * 1.04f).toFloat()
+            if (i == 0) {
+                hex.moveTo(x, y)
+                innerHex.moveTo(ix, iy)
+            } else {
+                hex.lineTo(x, y)
+                innerHex.lineTo(ix, iy)
+            }
             val tx = cx + (cos(a) * r * 1.44f).toFloat()
             val ty = cy + (sin(a) * r * 1.44f).toFloat()
-            drawLine(secondary.copy(alpha = 0.75f), Offset(x, y), Offset(tx, ty), strokeWidth = stroke)
+            drawLine(secondary.copy(alpha = 0.78f), Offset(x, y), Offset(tx, ty), strokeWidth = stroke)
+            drawCircle(secondary.copy(alpha = 0.90f), radius = stroke * 2.0f, center = Offset(tx, ty))
         }
         hex.close()
-        drawPath(hex, color = primary.copy(alpha = 0.80f), style = Stroke(width = stroke * 1.25f))
+        innerHex.close()
+        drawPath(hex, color = primary.copy(alpha = 0.85f), style = Stroke(width = stroke * 1.25f))
+        drawPath(innerHex, color = primary.copy(alpha = 0.36f), style = Stroke(width = stroke * 0.8f))
     }
 
     private fun DrawScope.drawRibbonBanner(
@@ -283,5 +322,11 @@ object AceOfSpadesCrestRenderer {
         }
         drawPath(ribbon, color = fill.copy(alpha = 0.85f), style = Fill)
         drawPath(ribbon, color = stroke, style = Stroke(width = strokeWidth))
+        // Subtle inner gilt stitch line along ribbon curve
+        val stitch = Path().apply {
+            moveTo(cx - halfWidth * 0.72f, cy - halfHeight * 0.08f)
+            quadraticTo(cx, cy - halfHeight * 0.52f, cx + halfWidth * 0.72f, cy - halfHeight * 0.08f)
+        }
+        drawPath(stitch, color = stroke.copy(alpha = 0.55f), style = Stroke(width = strokeWidth * 0.75f))
     }
 }

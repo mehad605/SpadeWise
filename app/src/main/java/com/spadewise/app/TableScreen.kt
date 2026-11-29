@@ -191,40 +191,25 @@ private fun OpponentSeatsStrip(gs: GameState, userSeat: Int, names: List<String>
     val skin = LocalSkinTokens.current
     val opponents = (0 until gs.ruleSet.playerCount).filter { it != userSeat }
     Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
-        Row(
-            modifier = Modifier
+        val rowModifier = if (opponents.size <= 3) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
+                .horizontalScroll(rememberScrollState())
+        }
+        Row(
+            modifier = rowModifier,
+            horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs),
         ) {
             opponents.forEach { seat ->
-                val isTurn = gs.currentPlayerIndex == seat &&
-                    (gs.phase == GamePhase.BIDDING || gs.phase == GamePhase.PLAYING)
-                val shape = RoundedCornerShape(skin.radii.chip)
-                val callText = gs.calls[seat]?.toString() ?: "—"
-                val modeLabel = state.seatModes.getOrElse(seat) { SeatControlMode.AI_OPPONENT }.label
-                Column(
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(if (isTurn) skin.colors.accentMuted else skin.colors.surfaceRaised)
-                        .border(
-                            width = if (isTurn) skin.sizes.strokeMedium else skin.sizes.strokeHairline,
-                            color = if (isTurn) skin.colors.accentPrimary else skin.colors.borderSubtle,
-                            shape = shape,
-                        )
-                        .padding(horizontal = skin.spacing.md, vertical = skin.spacing.xs),
-                ) {
-                    BasicText(
-                        text = "${names[seat]} ($modeLabel)",
-                        style = skin.typography.labelSmall.copy(color = skin.colors.textPrimary),
-                        maxLines = 1,
-                    )
-                    BasicText(
-                        text = "Call $callText · Won ${gs.tricksWon[seat]} · ${gs.hands[seat].size} cards",
-                        style = skin.typography.tabularValue.copy(color = skin.colors.textSecondary),
-                        maxLines = 1,
-                    )
-                }
+                OpponentSeatChip(
+                    seat = seat,
+                    gs = gs,
+                    name = names[seat],
+                    mode = state.seatModes.getOrElse(seat) { SeatControlMode.AI_OPPONENT },
+                    modifier = if (opponents.size <= 3) Modifier.weight(1f) else Modifier,
+                )
             }
         }
 
@@ -235,6 +220,51 @@ private fun OpponentSeatsStrip(gs: GameState, userSeat: Int, names: List<String>
                 modifier = Modifier.testTag("out_of_play_strip"),
             )
         }
+    }
+}
+
+@Composable
+private fun OpponentSeatChip(
+    seat: Int,
+    gs: GameState,
+    name: String,
+    mode: SeatControlMode,
+    modifier: Modifier = Modifier,
+) {
+    val skin = LocalSkinTokens.current
+    val isTurn = gs.currentPlayerIndex == seat &&
+        (gs.phase == GamePhase.BIDDING || gs.phase == GamePhase.PLAYING)
+    val shape = RoundedCornerShape(skin.radii.chip)
+    val callText = gs.calls[seat]?.toString() ?: "—"
+    val roleTag = when (mode) {
+        SeatControlMode.AI_OPPONENT -> ""
+        SeatControlMode.TUTOR_PLAYS -> " · Tutor"
+        SeatControlMode.HUMAN -> " · You"
+    }
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(if (isTurn) skin.colors.accentMuted else skin.colors.surfaceRaised)
+            .border(
+                width = if (isTurn) skin.sizes.strokeMedium else skin.sizes.strokeHairline,
+                color = if (isTurn) skin.colors.accentPrimary else skin.colors.borderSubtle,
+                shape = shape,
+            )
+            .padding(horizontal = skin.spacing.sm, vertical = skin.spacing.xs),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        BasicText(
+            text = "$name$roleTag",
+            style = skin.typography.labelSmall.copy(
+                color = if (isTurn) skin.colors.accentPrimary else skin.colors.textPrimary,
+            ),
+            maxLines = 1,
+        )
+        BasicText(
+            text = "C$callText · W${gs.tricksWon[seat]} · ${gs.hands[seat].size}",
+            style = skin.typography.tabularValue.copy(color = skin.colors.textSecondary),
+            maxLines = 1,
+        )
     }
 }
 

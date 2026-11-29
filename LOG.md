@@ -57,5 +57,18 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - Wired `SelfPlayBidModel` into `TutorEngine.adviseCall`, blended `0.80 * rawRefinedEv + 0.20 * nnEv`, and added CRN across candidate calls & candidate plays (`220/160` worlds).
 - **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.171 MB` unchanged, `AI p95 = 3.77 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts `2.4978 -> 2.5234` (make rate `93.17% -> 93.52%`, mean call `2.7178 -> 2.7288`), raw Brier `0.6970 -> 0.6869`, **SCORE `80.99 -> 81.44` (+0.45)**.
 
+---
+
+## Iteration 4 — `DESIGN: 8.61 -> 9.49` (`SCORE: 81.44 -> 82.31`, **KEPT**)
+
+- **Hypothesis**: Resolving the three visual defects found during full 8-skin screenshot inspection (`10♣` pip overlap on `Black & Gold Minimal`, right-edge clipping of East/West in `OpponentSeatsStrip`, and architectural crest polish on `Weathered Slate`, `Neon Circuit`, `Cathedral Gothic`, and ribboned decks) will elevate visual craft across all 8 skins without compromising skin purity or face rules.
+- **Changes**:
+  - `PlayingCardView.kt`: tightened 9/10 pip-grid bounds (`0.33..0.67` × `0.25..0.75`) and `MINIMAL_OVERSIZED` density scale so corner indices always have clean breathing room.
+  - `TableScreen.kt`: refactored `OpponentSeatsStrip` into a balanced equal-width row (`C·W·cards`) for 2–4 player tables so all 3 opponents fit with active-turn accent highlighting and zero clipping.
+  - `AceOfSpadesCrestRenderer.kt`: added nested double-lancet keystone arch (`graveyard`), PCB solder-pad corner nodes + inner hex (`cyberpunk`), outer rose-window nodes (`gothic`), and gilt inner ribbon stitching.
+  - Regenerated and visually audited all 8 deck and 40 app screenshots; updated `docs/design-rubric.json` (`8.26 -> 9.36` avg/10).
+- **Result**: All 10 hard gates **PASS** (`G5` zero faces, `G6` 0 hardcoded tokens, `arm64 APK = 1.171 MB`), **SCORE `81.44 -> 82.31` (+0.87)**.
+
+
 
 

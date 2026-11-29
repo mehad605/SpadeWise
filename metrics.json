@@ -1,8 +1,8 @@
 {
-  "timestamp_utc": "2026-11-29T03:12:31.575460+00:00",
+  "timestamp_utc": "2026-11-29T03:21:58.086014+00:00",
   "all_hard_gates_pass": true,
-  "score": 81.44,
-  "raw_score_if_gates_pass": 81.44,
+  "score": 82.31,
+  "raw_score_if_gates_pass": 82.31,
   "hard_gates": {
     "G1_engine_correctness": true,
     "G2_determinism": true,
@@ -29,7 +29,7 @@
       "max": 10.0
     },
     "SIZE_PERF": {
-      "score": 7.44,
+      "score": 7.43,
       "max": 10.0
     },
     "CODE_HEALTH": {
@@ -37,7 +37,7 @@
       "max": 10.0
     },
     "DESIGN": {
-      "score": 8.61,
+      "score": 9.49,
       "max": 10.0
     },
     "UX": {
@@ -61,18 +61,18 @@
     "g3_false_guaranteed": 0,
     "g3_ece": 0.00632,
     "explanation_pass_rate": 1.0,
-    "ai_decision_p50_ms": 1.316,
-    "ai_decision_p95_ms": 3.772,
+    "ai_decision_p50_ms": 1.433,
+    "ai_decision_p95_ms": 5.001,
     "arm64_apk_mb": 1.171,
     "universal_apk_mb": 1.264,
-    "aab_mb": 2.881,
+    "aab_mb": 2.884,
     "cold_start_ms": 354.0,
     "frame_p95_ms": 4.05,
     "peak_heap_mb": 25.47,
     "device_perf_source": "android_emulator:warden_api30",
     "code_concise_file_ratio": 0.7333,
-    "code_duplication_ratio": 0.0174,
-    "design_rubric_avg_10": 8.26,
+    "code_duplication_ratio": 0.0172,
+    "design_rubric_avg_10": 9.36,
     "ux_pass_rate": 1.0
   }
 }

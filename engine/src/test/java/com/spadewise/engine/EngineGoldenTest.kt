@@ -293,6 +293,42 @@ class EngineGoldenTest {
         assertNotEquals(d1, d2, 0.0)
     }
 
+    @Test
+    fun `public view playedCards, trick leadSuit, needsRedeal, and illegal card rejection`() {
+        assertEquals(null, Trick(trickNumber = 1, leaderIndex = 0).leadSuit)
+        assertEquals(
+            Suit.HEARTS,
+            Trick(1, 0, listOf(PlayedCard(0, Card.parse("AH")))).leadSuit,
+        )
+        assertTrue(CallOutcome.FAILED_UNDER.isFailure)
+        assertTrue(CallOutcome.FAILED_OVER.isFailure)
+        assertFalse(CallOutcome.MADE_EXACT.isFailure)
+        assertTrue(GameEngine.needsRedeal(listOf(listOf(Card.parse("2H"), Card.parse("3C")))))
+        assertFalse(GameEngine.needsRedeal(listOf(listOf(Card.parse("AS"), Card.parse("3C")))))
+
+        val rules = RuleSet(playerCount = 4, gameEndCondition = GameEndCondition.BestOfRounds(2), redealEnabled = false)
+        var state = GameEngine.newMatch(rules, 99L)
+        repeat(4) { state = GameEngine.apply(state, GameAction.PlaceCall(state.currentPlayerIndex, 2)) }
+        // Play first 5 cards (1 completed trick + 1 play in trick 2)
+        repeat(5) {
+            val legal = GameEngine.legalMoves(state)
+            state = GameEngine.apply(state, GameAction.PlayCard(state.currentPlayerIndex, legal.first()))
+        }
+        val view = GameEngine.publicView(state, 0)
+        assertEquals(5, view.playedCards.size)
+        // Reject a card not in legal moves (e.g. a card already played!)
+        val illegalCard = view.playedCards.first()
+        assertThrowsIllegal { GameEngine.apply(state, GameAction.PlayCard(state.currentPlayerIndex, illegalCard)) }
+
+        // Finish round 1 and verify ROUND_OVER legalActions
+        while (state.phase == GamePhase.PLAYING) {
+            val act = GameEngine.legalActions(state).first()
+            state = GameEngine.apply(state, act)
+        }
+        assertEquals(GamePhase.ROUND_OVER, state.phase)
+        assertEquals(listOf(GameAction.StartNextRound), GameEngine.legalActions(state))
+    }
+
     private fun playDeterministicMatch(ruleSet: RuleSet, seed: Long): GameState {
         var state = GameEngine.newMatch(ruleSet, seed)
         val rng = DeterministicRng(seed xor 0x12345678L)

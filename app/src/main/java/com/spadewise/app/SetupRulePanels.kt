@@ -2,14 +2,12 @@ package com.spadewise.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
@@ -129,15 +127,7 @@ internal fun RuleSetCorePanel(rules: RuleSet, onUpdate: (RuleSet) -> Unit) {
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                text = "Opening leader: Seat ${rules.startingPlayerIndex + 1}",
-                style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
-            )
+        SpadeLabeledRow(label = "Opening leader: Seat ${rules.startingPlayerIndex + 1}") {
             SpadeSecondaryButton(
                 text = "Cycle",
                 onClick = {
@@ -147,15 +137,7 @@ internal fun RuleSetCorePanel(rules: RuleSet, onUpdate: (RuleSet) -> Unit) {
             )
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                text = "Minimum call: ${rules.minCall}",
-                style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
-            )
+        SpadeLabeledRow(label = "Minimum call: ${rules.minCall}") {
             Row(horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
                 listOf(1, 2, 3).filter { it <= rules.maxCall }.forEach { mc ->
                     SpadeChoiceChip(
@@ -207,12 +189,7 @@ private fun ToleranceAndScoringSelectors(rules: RuleSet, onUpdate: (RuleSet) -> 
         text = "Match length",
         style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs),
-    ) {
+    SpadeScrollableChipRow {
         val endPresets = listOf(
             "3 Rounds" to GameEndCondition.BestOfRounds(3),
             "5 Rounds" to GameEndCondition.BestOfRounds(5),
@@ -232,12 +209,7 @@ private fun ToleranceAndScoringSelectors(rules: RuleSet, onUpdate: (RuleSet) -> 
         text = "Scoring formula",
         style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs),
-    ) {
+    SpadeScrollableChipRow {
         val strategies = listOf(
             "Decimal (+0.1)" to ScoringStrategy.StandardDecimal,
             "Flat Point" to ScoringStrategy.FlatPoint,
@@ -304,15 +276,7 @@ internal fun RuleSetTogglesPanel(state: AppUiState, onIntent: (AppIntent) -> Uni
             onCheckedChange = { onIntent(AppIntent.SetReduceMotion(it)) },
             tag = "toggle_reduce_motion",
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicText(
-                text = "Explanation language",
-                style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
-            )
+        SpadeLabeledRow(label = "Explanation language") {
             Row(horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
                 ExplanationLocale.entries.forEach { loc ->
                     SpadeChoiceChip(

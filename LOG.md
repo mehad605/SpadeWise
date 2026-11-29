@@ -124,6 +124,19 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - `PlayEvaluator.kt`: ensured `bestBaseCall + 1` is always included in the top-4 refined candidate calls.
 - **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.187 MB`, `AI p95 = 7.282 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts `2.6126 -> 2.6193` (`make 92.86% -> 92.95%`), raw Brier `0.6971 -> 0.6932`, `AI_STRENGTH: 26.42 -> 26.53` (`+0.11`), `CALIBRATION: 6.51 -> 6.53` (`+0.02`), **SCORE `84.36 -> 84.49` (+0.13)**.
 
+---
+
+## Iteration 10 (Mandatory Refactor & Dead-Code Cleanup) — `CODE_HEALTH: 9.53 -> 9.79` (`SCORE: 84.49 -> 84.75`, **KEPT**)
+
+- **Hypothesis**: Removing unused `SelfPlayBidModel.predictDistributionOrNull`, consolidating the three duplicated trick-advancement blocks inside `EndgameSolver.kt` into a `Cursor` value helper, extracting `SpadeScrollableChipRow` / `SpadeLabeledRow` in `SkinUiComponents.kt`, and adding unit tests for the 11 remaining uncovered `:engine` lines will elevate `CODE_HEALTH` with zero behavioral or visual change.
+- **Changes**:
+  - `SelfPlayBidModel.kt`: removed unused legacy `predictDistributionOrNull` wrapper flagged by R8 `usage.txt`.
+  - `EndgameSolver.kt`: consolidated trick progression into internal `Cursor.applyCard`, cutting file length `333 -> 225` lines and removing 3 duplicated 6-line blocks.
+  - `SkinUiComponents.kt`, `SetupRulePanels.kt`, `TableActionPanels.kt`: extracted `SpadeScrollableChipRow` and `SpadeLabeledRow` (100% skin-tokenized).
+  - `EngineGoldenTest.kt`: added edge-case coverage test for `PublicGameView.playedCards`, `Trick.leadSuit`, `GameEngine.needsRedeal`, `CallOutcome.isFailure`, `ROUND_OVER` `legalActions`, and illegal-card rejection.
+- **Result**: All 10 hard gates **PASS** (`:engine` coverage `97.88% -> 99.42%`, `100%` concise files `<= 380` lines, duplication `1.23% -> 1.00%`, Tutor mean pts identical at `2.6193`, `AI p95 = 7.008 ms`, `arm64 APK = 1.187 MB`). `CODE_HEALTH: 9.53 -> 9.79` (`+0.26`), `SIZE_PERF: 7.40 -> 7.41`, **SCORE `84.49 -> 84.75` (+0.26)**.
+
+
 
 
 

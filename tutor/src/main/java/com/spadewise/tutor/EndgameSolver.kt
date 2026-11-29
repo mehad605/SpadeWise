@@ -29,6 +29,54 @@ internal object EndgameSolver {
         var nodesVisited: Int = 0
     }
 
+    private class Cursor(
+        val hands: LongArray,
+        val tricksWon: IntArray,
+        var remMask: Long,
+        var seat: Int,
+        var leadSuit: Int,
+        var winCard: Int,
+        var winSeat: Int,
+        var playsInTrick: Int,
+    ) {
+        fun copy(): Cursor = Cursor(
+            hands = hands.copyOf(),
+            tricksWon = tricksWon.copyOf(),
+            remMask = remMask,
+            seat = seat,
+            leadSuit = leadSuit,
+            winCard = winCard,
+            winSeat = winSeat,
+            playsInTrick = playsInTrick,
+        )
+
+        fun applyCard(cardId: Int, ruleSet: RuleSet) {
+            val bit = 1L shl cardId
+            hands[seat] = hands[seat] xor bit
+            remMask = remMask xor bit
+            if (playsInTrick == 0) {
+                leadSuit = cardId / RANKS_PER_SUIT
+                winCard = cardId
+                winSeat = seat
+            } else if (FastPlayout.beats(cardId, winCard, leadSuit)) {
+                winCard = cardId
+                winSeat = seat
+            }
+            playsInTrick++
+            val n = ruleSet.playerCount
+            if (playsInTrick == n) {
+                tricksWon[winSeat]++
+                seat = winSeat
+                leadSuit = -1
+                winCard = -1
+                winSeat = -1
+                playsInTrick = 0
+            } else {
+                seat = if (ruleSet.direction == PlayDirection.CLOCKWISE) (seat + 1) % n else (seat - 1 + n) % n
+            }
+        }
+    }
+
     /**
      * Solves the remainder of the round after [focusSeat] plays [forcedFirstCardId] and returns
      * the total tricks won by [focusSeat] under optimal best-response play.
@@ -49,44 +97,21 @@ internal object EndgameSolver {
         forcedFirstCardId: Int,
         worldSeed: Long,
     ): Int {
-        val n = ruleSet.playerCount
-        val hands = initialHands.copyOf()
-        val tricksWon = initialTricksWon.copyOf()
         var remainingAllMask = 0L
-        for (p in 0 until n) remainingAllMask = remainingAllMask or hands[p]
-
-        var seat = currentSeatStart
-        var leadSuit = trickLeadSuitStart
-        var winCard = trickWinCardStart
-        var winSeat = trickWinSeatStart
-        var playsInTrick = trickPlaysCountStart
-
-        // Apply forcedFirstCardId immediately for focusSeat
-        if (forcedFirstCardId >= 0 && seat == focusSeat) {
-            val bit = 1L shl forcedFirstCardId
-            hands[seat] = hands[seat] xor bit
-            remainingAllMask = remainingAllMask xor bit
-            if (playsInTrick == 0) {
-                leadSuit = forcedFirstCardId / RANKS_PER_SUIT
-                winCard = forcedFirstCardId
-                winSeat = seat
-            } else if (FastPlayout.beats(forcedFirstCardId, winCard, leadSuit)) {
-                winCard = forcedFirstCardId
-                winSeat = seat
-            }
-            playsInTrick++
-            if (playsInTrick == n) {
-                tricksWon[winSeat]++
-                seat = winSeat
-                leadSuit = -1
-                winCard = -1
-                winSeat = -1
-                playsInTrick = 0
-            } else {
-                seat = advanceSeat(seat, n, ruleSet.direction)
-            }
+        for (p in 0 until ruleSet.playerCount) remainingAllMask = remainingAllMask or initialHands[p]
+        val cursor = Cursor(
+            hands = initialHands.copyOf(),
+            tricksWon = initialTricksWon.copyOf(),
+            remMask = remainingAllMask,
+            seat = currentSeatStart,
+            leadSuit = trickLeadSuitStart,
+            winCard = trickWinCardStart,
+            winSeat = trickWinSeatStart,
+            playsInTrick = trickPlaysCountStart,
+        )
+        if (forcedFirstCardId >= 0 && cursor.seat == focusSeat) {
+            cursor.applyCard(forcedFirstCardId, ruleSet)
         }
-
         val ctx = SearchContext(
             ruleSet = ruleSet,
             targetCalls = targetCalls,
@@ -95,187 +120,73 @@ internal object EndgameSolver {
             myCall = targetCalls[focusSeat],
             worldSeed = worldSeed,
         )
-        return search(
-            ctx = ctx,
-            hands = hands,
-            tricksWon = tricksWon,
-            remainingAllMask = remainingAllMask,
-            seatStart = seat,
-            leadSuitStart = leadSuit,
-            winCardStart = winCard,
-            winSeatStart = winSeat,
-            playsInTrickStart = playsInTrick,
-        )
+        return search(ctx, cursor)
     }
 
-    @Suppress("LongParameterList")
-    private fun search(
-        ctx: SearchContext,
-        hands: LongArray,
-        tricksWon: IntArray,
-        remainingAllMask: Long,
-        seatStart: Int,
-        leadSuitStart: Int,
-        winCardStart: Int,
-        winSeatStart: Int,
-        playsInTrickStart: Int,
-    ): Int {
+    private fun search(ctx: SearchContext, cur: Cursor): Int {
         val n = ctx.ruleSet.playerCount
-        var remMask = remainingAllMask
-        var seat = seatStart
-        var leadSuit = leadSuitStart
-        var winCard = winCardStart
-        var winSeat = winSeatStart
-        var playsInTrick = playsInTrickStart
-
-        // Advance all forced/opponent moves in place until focusSeat faces a genuine choice or round ends.
-        while (remMask != 0L) {
-            val myHand = hands[seat]
-            val legal = FastPlayout.legalMoveMask(myHand, leadSuit, winCard, ctx.ruleSet)
+        while (cur.remMask != 0L) {
+            val myHand = cur.hands[cur.seat]
+            val legal = FastPlayout.legalMoveMask(myHand, cur.leadSuit, cur.winCard, ctx.ruleSet)
             val isSingleMove = (legal and (legal - 1L)) == 0L
 
-            if (seat == ctx.focusSeat && !isSingleMove) {
+            if (cur.seat == ctx.focusSeat && !isSingleMove) {
                 if (ctx.nodesVisited >= MAX_SOLVER_NODES) {
                     return FastPlayout.simulateRound(
                         ruleSet = ctx.ruleSet,
-                        initialHands = hands,
-                        initialTricksWon = tricksWon,
+                        initialHands = cur.hands,
+                        initialTricksWon = cur.tricksWon,
                         targetCalls = ctx.targetCalls,
                         seatPolicies = ctx.seatPolicies,
-                        currentSeatStart = seat,
-                        trickLeadSuitStart = leadSuit,
-                        trickWinCardStart = winCard,
-                        trickWinSeatStart = winSeat,
-                        trickPlaysCountStart = playsInTrick,
+                        currentSeatStart = cur.seat,
+                        trickLeadSuitStart = cur.leadSuit,
+                        trickWinCardStart = cur.winCard,
+                        trickWinSeatStart = cur.winSeat,
+                        trickPlaysCountStart = cur.playsInTrick,
                         focusSeat = ctx.focusSeat,
                         forcedFirstCardId = -1,
-                        rng = DeterministicRng(ctx.worldSeed xor remMask),
+                        rng = DeterministicRng(ctx.worldSeed xor cur.remMask),
                     )
                 }
-                val othersMask = remMask and myHand.inv()
-                val reduced = pruneEquivalentCards(legal, othersMask, leadSuit, winCard)
-                return branchFocusSeat(
-                    ctx = ctx,
-                    hands = hands,
-                    tricksWon = tricksWon,
-                    remMask = remMask,
-                    reducedLegal = reduced,
-                    seat = seat,
-                    leadSuit = leadSuit,
-                    winCard = winCard,
-                    winSeat = winSeat,
-                    playsInTrick = playsInTrick,
-                )
+                val othersMask = cur.remMask and myHand.inv()
+                val reduced = pruneEquivalentCards(legal, othersMask, cur.leadSuit, cur.winCard)
+                return branchFocusSeat(ctx, cur, reduced)
             }
 
             val chosenCard = if (isSingleMove) {
                 java.lang.Long.numberOfTrailingZeros(legal)
             } else {
-                val oppSeed = ctx.worldSeed xor (seat.toLong() * 0x517CC1B727220A95L) xor remMask
+                val oppSeed = ctx.worldSeed xor (cur.seat.toLong() * 0x517CC1B727220A95L) xor cur.remMask
                 PlayoutPolicies.choosePolicyCard(
-                    policy = ctx.seatPolicies[seat],
+                    policy = ctx.seatPolicies[cur.seat],
                     legalMask = legal,
                     handMask = myHand,
-                    remainingAllMask = remMask,
-                    leadSuit = leadSuit,
-                    winCard = winCard,
-                    playsInTrick = playsInTrick,
+                    remainingAllMask = cur.remMask,
+                    leadSuit = cur.leadSuit,
+                    winCard = cur.winCard,
+                    playsInTrick = cur.playsInTrick,
                     playerCount = n,
-                    tricksWon = tricksWon[seat],
-                    targetCall = ctx.targetCalls[seat],
+                    tricksWon = cur.tricksWon[cur.seat],
+                    targetCall = ctx.targetCalls[cur.seat],
                     overTolerance = ctx.ruleSet.overTolerance,
                     rng = DeterministicRng(oppSeed),
                 )
             }
-
-            val bit = 1L shl chosenCard
-            hands[seat] = myHand xor bit
-            remMask = remMask xor bit
-            if (playsInTrick == 0) {
-                leadSuit = chosenCard / RANKS_PER_SUIT
-                winCard = chosenCard
-                winSeat = seat
-            } else if (FastPlayout.beats(chosenCard, winCard, leadSuit)) {
-                winCard = chosenCard
-                winSeat = seat
-            }
-            playsInTrick++
-            if (playsInTrick == n) {
-                tricksWon[winSeat]++
-                seat = winSeat
-                leadSuit = -1
-                winCard = -1
-                winSeat = -1
-                playsInTrick = 0
-            } else {
-                seat = advanceSeat(seat, n, ctx.ruleSet.direction)
-            }
+            cur.applyCard(chosenCard, ctx.ruleSet)
         }
-        return tricksWon[ctx.focusSeat]
+        return cur.tricksWon[ctx.focusSeat]
     }
 
-    @Suppress("LongParameterList")
-    private fun branchFocusSeat(
-        ctx: SearchContext,
-        hands: LongArray,
-        tricksWon: IntArray,
-        remMask: Long,
-        reducedLegal: Long,
-        seat: Int,
-        leadSuit: Int,
-        winCard: Int,
-        winSeat: Int,
-        playsInTrick: Int,
-    ): Int {
-        val n = ctx.ruleSet.playerCount
+    private fun branchFocusSeat(ctx: SearchContext, cur: Cursor, reducedLegal: Long): Int {
         var bestTricks = -1
         var bestScore = Double.NEGATIVE_INFINITY
         var m = reducedLegal
         while (m != 0L) {
             ctx.nodesVisited++
             val cardId = java.lang.Long.numberOfTrailingZeros(m)
-            val bit = 1L shl cardId
-            val nextHands = hands.copyOf()
-            val nextTricks = tricksWon.copyOf()
-            nextHands[seat] = nextHands[seat] xor bit
-            val nextRem = remMask xor bit
-
-            var nLead = leadSuit
-            var nWinCard = winCard
-            var nWinSeat = winSeat
-            var nPlays = playsInTrick
-            if (nPlays == 0) {
-                nLead = cardId / RANKS_PER_SUIT
-                nWinCard = cardId
-                nWinSeat = seat
-            } else if (FastPlayout.beats(cardId, nWinCard, nLead)) {
-                nWinCard = cardId
-                nWinSeat = seat
-            }
-            nPlays++
-            val nextSeat = if (nPlays == n) {
-                nextTricks[nWinSeat]++
-                val leader = nWinSeat
-                nLead = -1
-                nWinCard = -1
-                nWinSeat = -1
-                nPlays = 0
-                leader
-            } else {
-                advanceSeat(seat, n, ctx.ruleSet.direction)
-            }
-
-            val tr = search(
-                ctx = ctx,
-                hands = nextHands,
-                tricksWon = nextTricks,
-                remainingAllMask = nextRem,
-                seatStart = nextSeat,
-                leadSuitStart = nLead,
-                winCardStart = nWinCard,
-                winSeatStart = nWinSeat,
-                playsInTrickStart = nPlays,
-            )
+            val next = cur.copy()
+            next.applyCard(cardId, ctx.ruleSet)
+            val tr = search(ctx, next)
             val sc = ctx.ruleSet.scoreRound(ctx.myCall, tr)
             if (isBetterOutcome(sc, tr, bestScore, bestTricks, ctx.myCall)) {
                 bestScore = sc
@@ -318,16 +229,11 @@ internal object EndgameSolver {
                     val between = ((1L shl r) - 1L) and ((1L shl (prevRank + 1)) - 1L).inv()
                     (sepMask and between) != 0L
                 }
-                if (distinct) {
-                    kept = kept or (1L shl (shift + r))
-                }
+                if (distinct) kept = kept or (1L shl (shift + r))
                 prevRank = r
                 suitLegal = suitLegal and (suitLegal - 1L)
             }
         }
         return if (kept != 0L) kept else legalMask
     }
-
-    private fun advanceSeat(seat: Int, n: Int, direction: PlayDirection): Int =
-        if (direction == PlayDirection.CLOCKWISE) (seat + 1) % n else (seat - 1 + n) % n
 }

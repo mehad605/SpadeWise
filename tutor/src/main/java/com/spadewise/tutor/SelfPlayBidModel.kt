@@ -207,21 +207,6 @@ object SelfPlayBidModel {
         return probs
     }
 
-    /** Legacy unconditioned entry point delegating when v2 weights are active. */
-    fun predictDistributionOrNull(
-        view: PublicGameView,
-        belief: BeliefState,
-        rawRolloutProb: DoubleArray,
-        guaranteedMin: Int,
-    ): DoubleArray? = predictCallConditionedOrNull(
-        view = view,
-        belief = belief,
-        rawRolloutProb = rawRolloutProb,
-        callCondProb = rawRolloutProb,
-        candidateCall = view.ruleSet.handSize,
-        guaranteedMin = guaranteedMin,
-    )
-
     private fun hasRankBit(suitBits: Long, rank: Rank): Float =
         if ((suitBits and (1L shl rank.ordinal)) != 0L) 1f else 0f
 }

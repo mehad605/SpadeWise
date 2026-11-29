@@ -187,12 +187,7 @@ private fun BiddingActionStrip(
             text = if (recCall != null) "Choose your call (Tutor suggests $recCall)" else "Choose your call",
             style = skin.typography.labelMedium.copy(color = skin.colors.textPrimary),
         )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs),
-        ) {
+        SpadeScrollableChipRow {
             for (c in GameEngine.legalCalls(gs)) {
                 SpadeChoiceChip(
                     label = if (c == recCall) "$c ★" else c.toString(),

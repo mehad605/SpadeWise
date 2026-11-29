@@ -104,6 +104,17 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - `EndgameSolver.kt`, `PlayEvaluator.kt`, `TutorEngine.kt`: extended exact endgame solver to `<= 6` cards (`128` node budget) and raised rollout worlds (`260` call / `180` refine / `220` play).
 - **Result**: All 10 hard gates **PASS** (`AI p95 = 6.478 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`, `100%` concise files). Tutor mean pts `2.5295 -> 2.5369` (`make 93.57% -> 93.69%`, `bust 6.43% -> 6.31%`), `AI_STRENGTH: 25.10 -> 25.22` (`+0.12`), `CODE_HEALTH: 9.48 -> 9.49`, **SCORE `83.04 -> 83.15` (+0.11)**.
 
+---
+
+## Iteration 8 (Phase 2 v2) — `AI_STRENGTH: 25.22 -> 26.42`, `CODE_HEALTH: 9.49 -> 9.53` (`SCORE: 83.15 -> 84.36`, **KEPT**)
+
+- **Hypothesis**: Training a compact (`~10 KB`, `48 -> 40 LeakyReLU -> 14 softmax`, `2,534` floats) call-conditioned residual trick-distribution model on 20,000 disjoint rounds (`seeds 60_000_000+`) with 20% counterfactual call exploration (`call +/- 1`), and scoring top-4 candidate calls directly from the call-conditioned distribution (eliminating the arbitrary `0.80/0.20` heuristic blend) will unlock systematic underbidding on 3–7 trick hands while eliminating dead-ReLU duplication.
+- **Changes**:
+  - Upgraded `SelfPlayBidModel.kt` to 48 call-conditioned features (CRN call-conditioned histogram, ducking suppression gap, explicit call & overtrick cap, AK combos, longest side suit, max/min opponent bids) with `LeakyReLU(0.05)` and strict `P(k < guaranteedMin) = 0.0` invariant.
+  - Exported 20,000 disjoint rounds via `SelfPlayTrainingExportTest.kt`, trained `SelfPlayBidWeights.kt` via `train_selfplay_v2.py` (held-out Brier `0.68605 -> 0.67044`), and wired per-call calibrated distributions into `PlayEvaluator.refineTopCallEvaluations` and `TutorEngine.adviseCall`.
+- **Result**: All 10 hard gates **PASS** (`arm64 APK = 1.187 MB` unchanged, `AI p95 = 7.024 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts surged `2.5369 -> 2.6126` (`+0.0757` pts/rd, `mean_call 2.7308 -> 2.8842`, `make 92.86%`), `AI_STRENGTH: 25.22 -> 26.42` (`+1.20`), `CODE_HEALTH: 9.49 -> 9.53` (`dup 1.58% -> 1.23%`), **SCORE `83.15 -> 84.36` (+1.21)**.
+
+
 
 
 

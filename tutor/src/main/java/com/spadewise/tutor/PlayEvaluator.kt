@@ -6,28 +6,37 @@ import com.spadewise.engine.GameEngine
 import com.spadewise.engine.PublicGameView
 import kotlin.math.roundToInt
 
+/** Result of CRN call-conditioned refinement, including calibrated per-call distributions. */
+internal data class RefinedCallResult(val evaluations: List<CallEvaluation>, val distByCall: Map<Int, DoubleArray>)
+
 /**
  * CRN (Common Random Numbers) rollout evaluators for candidate calls and plays.
  */
 internal object PlayEvaluator {
     private const val CALL_REFINE_WORLDS: Int = 180
+    private const val TOP_CALLS_TO_REFINE: Int = 4
     private const val MIN_WORLDS_PER_MOVE: Int = 16
     private const val ENDGAME_SOLVER_MAX_HAND: Int = 6
 
     @Suppress("LongParameterList")
     fun refineTopCallEvaluations(
         view: PublicGameView,
+        belief: BeliefState,
         worlds: List<SampledWorld>,
         profiles: OpponentProfileStore,
         baseCalls: IntArray,
+        rawProb: DoubleArray,
         baseEvaluations: List<CallEvaluation>,
+        guaranteedMin: Int,
         deadlineNs: Long,
         rng: DeterministicRng,
-    ): List<CallEvaluation> {
-        val baseByCall = baseEvaluations.associateBy { it.call }
-        val topCalls = baseEvaluations.sortedByDescending { it.expectedScore }.take(3).map { it.call }
+    ): RefinedCallResult {
+        val topCalls = baseEvaluations.sortedByDescending { it.expectedScore }
+            .take(TOP_CALLS_TO_REFINE)
+            .map { it.call }
         val n = view.ruleSet.playerCount
         val rules = view.ruleSet
+        val handSize = rules.handSize
         val zeroTricks = IntArray(n)
         val refineCount = minOf(worlds.size, CALL_REFINE_WORLDS)
         val sharedPolicies = Array(refineCount) {
@@ -35,13 +44,11 @@ internal object PlayEvaluator {
         }
         val sharedSeeds = LongArray(refineCount) { rng.nextLong() }
         val refinedByCall = HashMap<Int, CallEvaluation>(topCalls.size)
+        val distByCall = HashMap<Int, DoubleArray>(topCalls.size)
 
         for (call in topCalls) {
             if (System.nanoTime() >= deadlineNs) break
-            var sumEv = 0.0
-            var sumMake = 0.0
-            var sumUnder = 0.0
-            var sumOver = 0.0
+            val hist = DoubleArray(handSize + 1)
             var sumW = 0.0
             for (wIdx in 0 until refineCount) {
                 val world = worlds[wIdx]
@@ -69,31 +76,52 @@ internal object PlayEvaluator {
                     forcedFirstCardId = -1,
                     rng = DeterministicRng(sharedSeeds[wIdx]),
                 )
-                val w = world.weight
-                sumEv += rules.scoreRound(call, tricks) * w
-                if (rules.classifyOutcome(call, tricks).isMade) sumMake += w
-                if (tricks < call - rules.underTolerance) sumUnder += w
-                if (tricks > call + rules.overTolerance) sumOver += w
-                sumW += w
+                hist[tricks.coerceIn(0, handSize)] += world.weight
+                sumW += world.weight
             }
             if (sumW > 0.0) {
-                val rawEv = sumEv / sumW
-                val nnBase = baseByCall[call]
-                val blendedEv = if (nnBase != null && rules.playerCount == 4) {
-                    0.80 * rawEv + 0.20 * nnBase.expectedScore
-                } else {
-                    rawEv
-                }
-                refinedByCall[call] = CallEvaluation(
-                    call = call,
-                    expectedScore = TutorAnalytics.round4(blendedEv),
-                    makeProbability = (sumMake / sumW).coerceIn(0.0, 1.0),
-                    bustUnderProbability = (sumUnder / sumW).coerceIn(0.0, 1.0),
-                    bustOverProbability = (sumOver / sumW).coerceIn(0.0, 1.0),
+                val condProb = DoubleArray(handSize + 1) { k -> hist[k] / sumW }
+                val nnDist = SelfPlayBidModel.predictCallConditionedOrNull(
+                    view = view,
+                    belief = belief,
+                    rawRolloutProb = rawProb,
+                    callCondProb = condProb,
+                    candidateCall = call,
+                    guaranteedMin = guaranteedMin,
                 )
+                val evalDist = nnDist ?: condProb
+                distByCall[call] = nnDist ?: TutorAnalytics.calibrateDistribution(hist, sumW, guaranteedMin)
+                refinedByCall[call] = evaluateCallFromDistribution(rules, call, evalDist)
             }
         }
-        return baseEvaluations.map { ev -> refinedByCall[ev.call] ?: ev }
+        val merged = baseEvaluations.map { ev -> refinedByCall[ev.call] ?: ev }
+        return RefinedCallResult(merged, distByCall)
+    }
+
+    private fun evaluateCallFromDistribution(
+        rules: com.spadewise.engine.RuleSet,
+        call: Int,
+        dist: DoubleArray,
+    ): CallEvaluation {
+        var ev = 0.0
+        var pMake = 0.0
+        var pUnder = 0.0
+        var pOver = 0.0
+        for (k in dist.indices) {
+            val pk = dist[k]
+            if (pk <= 0.0) continue
+            ev += pk * rules.scoreRound(call, k)
+            if (rules.classifyOutcome(call, k).isMade) pMake += pk
+            if (k < call - rules.underTolerance) pUnder += pk
+            if (k > call + rules.overTolerance) pOver += pk
+        }
+        return CallEvaluation(
+            call = call,
+            expectedScore = TutorAnalytics.round4(ev),
+            makeProbability = pMake.coerceIn(0.0, 1.0),
+            bustUnderProbability = pUnder.coerceIn(0.0, 1.0),
+            bustOverProbability = pOver.coerceIn(0.0, 1.0),
+        )
     }
 
     @Suppress("LongParameterList")

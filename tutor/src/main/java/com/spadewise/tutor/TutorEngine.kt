@@ -81,33 +81,33 @@ class TutorEngine(
 
         val normWeight = if (totalWeight > 0.0) totalWeight else 1.0
         val rawProb = DoubleArray(handSize + 1) { k -> rawHistogram[k] / normWeight }
-        val distribution = SelfPlayBidModel.predictDistributionOrNull(
-            view = view,
-            belief = belief,
-            rawRolloutProb = rawProb,
-            guaranteedMin = guaranteed.guaranteedTricks,
-        ) ?: TutorAnalytics.calibrateDistribution(
+        val baseDistribution = TutorAnalytics.calibrateDistribution(
             rawHistogram = rawHistogram,
             totalWeight = totalWeight,
             guaranteedMin = guaranteed.guaranteedTricks,
         )
-        val expectedTricks = TutorAnalytics.expectedTricksOf(distribution)
-
-        val baseEvaluations = TutorAnalytics.buildCallEvaluations(view, distribution)
-        val evaluations = PlayEvaluator.refineTopCallEvaluations(
+        val baseEvaluations = TutorAnalytics.buildCallEvaluations(view, baseDistribution)
+        val refined = PlayEvaluator.refineTopCallEvaluations(
             view = view,
+            belief = belief,
             worlds = worlds,
             profiles = profiles,
             baseCalls = baseCalls,
+            rawProb = rawProb,
             baseEvaluations = baseEvaluations,
+            guaranteedMin = guaranteed.guaranteedTricks,
             deadlineNs = deadlineNs,
             rng = rng.derive(0x5151L),
         )
+        val evaluations = refined.evaluations
+        val baseExpectedTricks = TutorAnalytics.expectedTricksOf(baseDistribution)
         val bestEval = evaluations.maxWith(
             compareBy<CallEvaluation> { it.expectedScore }
                 .thenBy { it.makeProbability }
-                .thenBy { -abs(it.call - expectedTricks) },
+                .thenBy { -abs(it.call - baseExpectedTricks) },
         )
+        val distribution = refined.distByCall[bestEval.call] ?: baseDistribution
+        val expectedTricks = TutorAnalytics.expectedTricksOf(distribution)
 
         val suitOdds = TutorAnalytics.computeKeySuitOdds(belief, worlds)
         val elapsedMs = ((System.nanoTime() - startNs) / NANOS_PER_MS).coerceAtLeast(0L)

@@ -5,6 +5,7 @@ import com.spadewise.engine.GameAction
 import com.spadewise.engine.GameEndCondition
 import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
+import com.spadewise.engine.PublicGameView
 import com.spadewise.engine.RuleSet
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -15,11 +16,13 @@ import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
 /**
- * Offline self-play training dataset exporter (gated by `-Dspadewise.exportSelfPlay=true`).
+ * Offline Phase-2 v2 call-conditioned self-play training dataset exporter
+ * (gated by `-Dspadewise.exportSelfPlay=true`).
  *
- * Uses strictly disjoint training seeds (`50_000_000..50_020_000`) with ZERO overlap with
- * `MetricsBenchmarkTest` (`10_000_000..10_010_000`), simulating mixed self-play and diverse
- * opponent rounds to train [SelfPlayBidModel].
+ * Uses strictly disjoint training seeds (`60_000_000..63_600_000`) with ZERO overlap with
+ * `MetricsBenchmarkTest` (`10_000_000..11_310_000`). Includes mixed self-play, diverse bots,
+ * and 20% off-policy call exploration (`chosenCall +/- 1`) so [SelfPlayBidModel] learns exact
+ * counterfactual `P(actualTricks | hand, call)` distributions for the Iteration 7 Tutor.
  */
 class SelfPlayTrainingExportTest {
 
@@ -30,14 +33,14 @@ class SelfPlayTrainingExportTest {
         )
         val outPath = System.getProperty("spadewise.exportPath")
             ?.takeIf { it.isNotBlank() }
-            ?: "build/selfplay_train.csv"
+            ?: "build/selfplay_v2_train.csv"
 
-        val rounds = 12_000
+        val rounds = 20_000
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 16)
         val pool = Executors.newFixedThreadPool(threads)
         val chunk = (rounds + threads - 1) / threads
         val tutor = TutorEngine()
-        val fastSelfOpp = TutorEngine(defaultCallRollouts = 48, defaultPlayWorlds = 32, defaultBudgetMs = 30L)
+        val fastSelfOpp = TutorEngine(defaultCallRollouts = 56, defaultPlayWorlds = 36, defaultBudgetMs = 30L)
         val rules = RuleSet(
             playerCount = 4,
             startingPlayerIndex = 0,
@@ -57,16 +60,14 @@ class SelfPlayTrainingExportTest {
                 var sumPts = 0.0
                 var underBusts = 0
                 var overBusts = 0
-                var sumBias = 0.0
                 for (i in start until end) {
                     val rec = runOneTrainingRound(tutor, fastSelfOpp, rules, i)
                     rows += rec.csvRow
                     sumPts += rec.roundScore
-                    if (rec.actualTricks < rec.chosenCall) underBusts++
-                    if (rec.actualTricks > rec.chosenCall + rules.overTolerance) overBusts++
-                    sumBias += (rec.actualTricks - rec.rolloutExp)
+                    if (rec.actualTricks < rec.playedCall) underBusts++
+                    if (rec.actualTricks > rec.playedCall + rules.overTolerance) overBusts++
                 }
-                ExportChunk(rows, sumPts, underBusts, overBusts, sumBias)
+                ExportChunk(rows, sumPts, underBusts, overBusts)
             }
         }
 
@@ -75,7 +76,6 @@ class SelfPlayTrainingExportTest {
         var totalPts = 0.0
         var totalUnder = 0
         var totalOver = 0
-        var totalBias = 0.0
         try {
             outFile.bufferedWriter().use { bw ->
                 pool.invokeAll(tasks).forEach { fut ->
@@ -87,14 +87,12 @@ class SelfPlayTrainingExportTest {
                     totalPts += part.sumPts
                     totalUnder += part.underBusts
                     totalOver += part.overBusts
-                    totalBias += part.sumBias
                 }
             }
         } finally {
             pool.shutdownNow()
         }
-        val msg = "Exported %d self-play rows to %s | meanPts=%.4f " +
-            "underBust=%.2f%% overBust=%.2f%% meanBias(act-exp)=%+.4f"
+        val msg = "Exported %d v2 self-play rows to %s | meanPts=%.4f underBust=%.2f%% overBust=%.2f%%"
         println(
             String.format(
                 Locale.US,
@@ -104,39 +102,31 @@ class SelfPlayTrainingExportTest {
                 totalPts / rounds,
                 totalUnder * 100.0 / rounds,
                 totalOver * 100.0 / rounds,
-                totalBias / rounds,
             ),
         )
     }
 
-    private data class ExportChunk(
-        val rows: List<String>,
-        val sumPts: Double,
-        val underBusts: Int,
-        val overBusts: Int,
-        val sumBias: Double,
-    )
+    private data class ExportChunk(val rows: List<String>, val sumPts: Double, val underBusts: Int, val overBusts: Int)
 
-    private data class RoundRow(
-        val csvRow: String,
-        val roundScore: Double,
-        val chosenCall: Int,
-        val actualTricks: Int,
-        val rolloutExp: Double,
-    )
+    private data class RoundRow(val csvRow: String, val roundScore: Double, val playedCall: Int, val actualTricks: Int)
 
     private fun runOneTrainingRound(tutor: TutorEngine, fastSelf: TutorEngine, rules: RuleSet, idx: Int): RoundRow {
         val tutorSeat = idx % 4
-        val seed = TRAIN_SEED_BASE + idx.toLong() * 137L
+        val seed = TRAIN_SEED_BASE + idx.toLong() * 149L
         val oppRng = DeterministicRng(seed xor 0x7711_2233L)
-        val pureSelfPlay = (idx % 3) == 0
-        val bots: List<CallBridgeBot> = listOf(HeuristicBaselineBot, GreedyBaselineBot, RandomishBaselineBot)
+        val mode = idx % 4 // 0=pureSelfPlay (25%), 1..2=diverseBots (50%), 3=casualMix (25%)
+        val bots: List<CallBridgeBot> = when (idx % 3) {
+            0 -> listOf(HeuristicBaselineBot, GreedyBaselineBot, RandomishBaselineBot)
+            1 -> listOf(GreedyBaselineBot, RandomishBaselineBot, HeuristicBaselineBot)
+            else -> listOf(RandomishBaselineBot, HeuristicBaselineBot, GreedyBaselineBot)
+        }
+        val casualBots: List<CallBridgeBot> = listOf(HeuristicBaselineBot, RandomishBaselineBot, RandomishBaselineBot)
 
         var state = GameEngine.newMatch(rules, seed)
         var bidFeatures = FloatArray(SelfPlayBidModel.FEATURE_COUNT)
         var guaranteedMin = 0
-        var chosenCall = 1
-        var rolloutExp = 3.0
+        var playedCall = 1
+        var explored = 0
 
         var step = 0
         while (state.phase != GamePhase.MATCH_OVER && state.phase != GamePhase.ROUND_OVER) {
@@ -147,18 +137,30 @@ class SelfPlayTrainingExportTest {
                 seat == tutorSeat && state.phase == GamePhase.BIDDING -> {
                     val belief = BeliefState.fromPublicView(view)
                     val insight = tutor.adviseCall(view, stepSeed)
-                    val rawHist = extractRawBidRolloutHist(view, belief, stepSeed)
-                    bidFeatures = SelfPlayBidModel.extractFeatures(view, belief, rawHist, insight.guaranteedTricks)
+                    val baseCall = insight.recommendedCall
+                    // 20% off-policy exploration (+/- 1 call) for causal counterfactual learning
+                    val exploreRoll = idx % 10
+                    playedCall = when (exploreRoll) {
+                        0 -> (baseCall + 1).coerceIn(rules.minCall, rules.maxCall)
+                        5 -> (baseCall - 1).coerceIn(rules.minCall, rules.maxCall)
+                        else -> baseCall
+                    }
+                    explored = if (playedCall != baseCall) 1 else 0
+                    val (rawHist, condHist) = extractBidRolloutHistograms(view, belief, playedCall, stepSeed)
+                    bidFeatures = SelfPlayBidModel.extractCallConditionedFeatures(
+                        view = view,
+                        belief = belief,
+                        rawRolloutProb = rawHist,
+                        callCondProb = condHist,
+                        candidateCall = playedCall,
+                        guaranteedMin = insight.guaranteedTricks,
+                    )
                     guaranteedMin = insight.guaranteedTricks
-                    chosenCall = insight.recommendedCall
-                    rolloutExp = insight.expectedTricks
-                    GameAction.PlaceCall(seat, chosenCall)
+                    GameAction.PlaceCall(seat, playedCall)
                 }
-                seat == tutorSeat -> {
-                    val insight = tutor.advisePlay(view, stepSeed)
-                    GameAction.PlayCard(seat, insight.recommendedCard)
-                }
-                pureSelfPlay -> fastSelf.decide(view, stepSeed).first
+                seat == tutorSeat -> GameAction.PlayCard(seat, tutor.advisePlay(view, stepSeed).recommendedCard)
+                mode == 0 -> fastSelf.decide(view, stepSeed).first
+                mode == 3 -> casualBots[((seat - tutorSeat + 4) % 4) - 1].chooseAction(view, oppRng)
                 else -> bots[((seat - tutorSeat + 4) % 4) - 1].chooseAction(view, oppRng)
             }
             state = GameEngine.apply(state, action)
@@ -168,34 +170,40 @@ class SelfPlayTrainingExportTest {
         val summary = state.roundHistory.last()
         val actualTricks = summary.tricksWon[tutorSeat]
         val score = summary.roundScores[tutorSeat]
-        val sb = StringBuilder(320)
+        val sb = StringBuilder(420)
         for (k in bidFeatures.indices) {
             if (k > 0) sb.append(',')
             sb.append(String.format(Locale.US, "%.5f", bidFeatures[k]))
         }
         sb.append(',').append(guaranteedMin)
         sb.append(',').append(actualTricks)
-        sb.append(',').append(chosenCall)
+        sb.append(',').append(playedCall)
         sb.append(',').append(String.format(Locale.US, "%.2f", score))
-        return RoundRow(sb.toString(), score, chosenCall, actualTricks, rolloutExp)
+        sb.append(',').append(mode)
+        sb.append(',').append(explored)
+        return RoundRow(sb.toString(), score, playedCall, actualTricks)
     }
 
-    private fun extractRawBidRolloutHist(
-        view: com.spadewise.engine.PublicGameView,
+    private fun extractBidRolloutHistograms(
+        view: PublicGameView,
         belief: BeliefState,
+        candidateCall: Int,
         seed: Long,
-    ): DoubleArray {
+    ): Pair<DoubleArray, DoubleArray> {
         val rng = DeterministicRng(seed xor 0x1A2B3C4D5E6F7788L)
-        val profiles = OpponentProfileStore.fromHistory(view.ruleSet.playerCount, view.roundHistory)
-        val worlds = BeliefSampler.sampleWorlds(belief, profiles, 180, rng)
+        val profiles = OpponentProfileStore.fromPublicView(view)
+        val worlds = BeliefSampler.sampleWorlds(belief, profiles, 220, rng)
         val n = view.ruleSet.playerCount
         val handSize = view.ruleSet.handSize
-        val hist = DoubleArray(handSize + 1)
+        val rawHist = DoubleArray(handSize + 1)
+        val condHist = DoubleArray(handSize + 1)
         var sumW = 0.0
         val zeros = IntArray(n)
         val baseCalls = IntArray(n) { seat -> view.calls[seat] ?: 0 }
         for (world in worlds) {
-            val estCalls = IntArray(n) { seat ->
+            val pol = FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, rng)
+            val worldSeed = rng.nextLong()
+            val rawCalls = IntArray(n) { seat ->
                 when {
                     baseCalls[seat] > 0 -> baseCalls[seat]
                     seat == view.viewerIndex -> handSize
@@ -204,12 +212,12 @@ class SelfPlayTrainingExportTest {
                         .coerceIn(view.ruleSet.minCall, view.ruleSet.maxCall)
                 }
             }
-            val pol = FastPlayout.sampleSeatPolicies(n, view.viewerIndex, profiles, rng)
-            val tr = FastPlayout.simulateRound(
+            val condCalls = rawCalls.copyOf().apply { this[view.viewerIndex] = candidateCall }
+            val trRaw = FastPlayout.simulateRound(
                 ruleSet = view.ruleSet,
                 initialHands = world.handMasks,
                 initialTricksWon = zeros,
-                targetCalls = estCalls,
+                targetCalls = rawCalls,
                 seatPolicies = pol,
                 currentSeatStart = view.roundLeaderIndex,
                 trickLeadSuitStart = -1,
@@ -218,17 +226,36 @@ class SelfPlayTrainingExportTest {
                 trickPlaysCountStart = 0,
                 focusSeat = view.viewerIndex,
                 forcedFirstCardId = -1,
-                rng = rng,
+                rng = DeterministicRng(worldSeed),
             )
-            hist[tr.coerceIn(0, handSize)] += world.weight
+            val trCond = FastPlayout.simulateRound(
+                ruleSet = view.ruleSet,
+                initialHands = world.handMasks,
+                initialTricksWon = zeros,
+                targetCalls = condCalls,
+                seatPolicies = pol,
+                currentSeatStart = view.roundLeaderIndex,
+                trickLeadSuitStart = -1,
+                trickWinCardStart = -1,
+                trickWinSeatStart = -1,
+                trickPlaysCountStart = 0,
+                focusSeat = view.viewerIndex,
+                forcedFirstCardId = -1,
+                rng = DeterministicRng(worldSeed),
+            )
+            rawHist[trRaw.coerceIn(0, handSize)] += world.weight
+            condHist[trCond.coerceIn(0, handSize)] += world.weight
             sumW += world.weight
         }
         val norm = if (sumW > 0.0) sumW else 1.0
-        for (k in hist.indices) hist[k] /= norm
-        return hist
+        for (k in rawHist.indices) {
+            rawHist[k] /= norm
+            condHist[k] /= norm
+        }
+        return rawHist to condHist
     }
 
     companion object {
-        private const val TRAIN_SEED_BASE: Long = 50_000_000L
+        private const val TRAIN_SEED_BASE: Long = 60_000_000L
     }
 }

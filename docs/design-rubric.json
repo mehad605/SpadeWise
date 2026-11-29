@@ -1,0 +1,43 @@
+{
+  "rubric_version": 1,
+  "criteria": [
+    "swap_test_identity",
+    "squint_hierarchy_and_layout",
+    "signature_material_and_ornament_craft",
+    "pip_index_spacing_and_legibility"
+  ],
+  "skins": {
+    "classic_gold_foil": {
+      "score_out_of_10": 8.4,
+      "notes": "Rich obsidian and burnished gold baroque filigree; minor 10-pip proximity at small trick size and opponent bar clips East/West."
+    },
+    "matte_noir_blue": {
+      "score_out_of_10": 8.2,
+      "notes": "Distinct velvet matte and cobalt technical reticle + hollow pips; minor 10-pip proximity and opponent bar clipping."
+    },
+    "black_gold_minimal": {
+      "score_out_of_10": 7.9,
+      "notes": "Strong Swiss champagne-brass negative space; oversized 10-club pip slightly overlaps top-left 10 index on trick cards."
+    },
+    "halloween": {
+      "score_out_of_10": 8.3,
+      "notes": "Distinct wrought-iron charcoal, ember amber, twilight violet, and briar interlace with zero faces; minor pip proximity and opponent bar clipping."
+    },
+    "christmas": {
+      "score_out_of_10": 8.5,
+      "notes": "Standout spruce velvet baize and warm cream embossed linen with crimson starburst foil; minor opponent bar clipping."
+    },
+    "graveyard": {
+      "score_out_of_10": 8.1,
+      "notes": "Crisp bone-ash stock and verdigris iron-gate back; Ace of Spades lancet arch could carry richer architectural trim; opponent bar clipping."
+    },
+    "gothic": {
+      "score_out_of_10": 8.3,
+      "notes": "Authentic onyx vellum, sterling rose-window Ace and back, oxblood tracery; minor pip proximity and opponent bar clipping."
+    },
+    "cyberpunk": {
+      "score_out_of_10": 8.4,
+      "notes": "Sharp brushed carbon, cyan/magenta PCB hex back, Chakra Petch display; minor pip proximity and opponent bar clipping."
+    }
+  }
+}

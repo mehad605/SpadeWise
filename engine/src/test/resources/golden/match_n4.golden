@@ -1,0 +1,145 @@
+RULES n=4 start=3 dir=CW call=1..8 tol=-0/+1 end=BEST_OF_2 redeal=true score=EXACT_BONUS_0.50_0.10 follow=true trump=true beat=true exposeRemoved=true
+SEED 10004
+DEAL r=1 leader=3 redeals=2 removed=[]
+CALL p=3 v=2
+CALL p=0 v=4
+CALL p=1 v=3
+CALL p=2 v=4
+PLAY t=1 p=3 c=5C
+PLAY t=1 p=0 c=KC
+PLAY t=1 p=1 c=AC
+PLAY t=1 p=2 c=10C
+TRICK t=1 win=1 c=AC
+PLAY t=2 p=1 c=2S
+PLAY t=2 p=2 c=KS
+PLAY t=2 p=3 c=AS
+PLAY t=2 p=0 c=8S
+TRICK t=2 win=3 c=AS
+PLAY t=3 p=3 c=8D
+PLAY t=3 p=0 c=KD
+PLAY t=3 p=1 c=QD
+PLAY t=3 p=2 c=JD
+TRICK t=3 win=0 c=KD
+PLAY t=4 p=0 c=9S
+PLAY t=4 p=1 c=10S
+PLAY t=4 p=2 c=JS
+PLAY t=4 p=3 c=3S
+TRICK t=4 win=2 c=JS
+PLAY t=5 p=2 c=AH
+PLAY t=5 p=3 c=5H
+PLAY t=5 p=0 c=7H
+PLAY t=5 p=1 c=4H
+TRICK t=5 win=2 c=AH
+PLAY t=6 p=2 c=5D
+PLAY t=6 p=3 c=7D
+PLAY t=6 p=0 c=3D
+PLAY t=6 p=1 c=10D
+TRICK t=6 win=1 c=10D
+PLAY t=7 p=1 c=2D
+PLAY t=7 p=2 c=9D
+PLAY t=7 p=3 c=AD
+PLAY t=7 p=0 c=4D
+TRICK t=7 win=3 c=AD
+PLAY t=8 p=3 c=QC
+PLAY t=8 p=0 c=4C
+PLAY t=8 p=1 c=7C
+PLAY t=8 p=2 c=4S
+TRICK t=8 win=2 c=4S
+PLAY t=9 p=2 c=3H
+PLAY t=9 p=3 c=9C
+PLAY t=9 p=0 c=8H
+PLAY t=9 p=1 c=10H
+TRICK t=9 win=1 c=10H
+PLAY t=10 p=1 c=7S
+PLAY t=10 p=2 c=5S
+PLAY t=10 p=3 c=2C
+PLAY t=10 p=0 c=QS
+TRICK t=10 win=0 c=QS
+PLAY t=11 p=0 c=2H
+PLAY t=11 p=1 c=9H
+PLAY t=11 p=2 c=KH
+PLAY t=11 p=3 c=3C
+TRICK t=11 win=2 c=KH
+PLAY t=12 p=2 c=6H
+PLAY t=12 p=3 c=6D
+PLAY t=12 p=0 c=QH
+PLAY t=12 p=1 c=JC
+TRICK t=12 win=0 c=QH
+PLAY t=13 p=0 c=6S
+PLAY t=13 p=1 c=8C
+PLAY t=13 p=2 c=JH
+PLAY t=13 p=3 c=6C
+TRICK t=13 win=0 c=6S
+ROUND_END r=1 calls=[4, 3, 4, 2] tricks=[4, 3, 4, 2] delta=[4.50,3.50,4.50,2.50] total=[4.50,3.50,4.50,2.50]
+DEAL r=2 leader=0 redeals=0 removed=[]
+CALL p=0 v=4
+CALL p=1 v=4
+CALL p=2 v=2
+CALL p=3 v=3
+PLAY t=1 p=0 c=4S
+PLAY t=1 p=1 c=8S
+PLAY t=1 p=2 c=9S
+PLAY t=1 p=3 c=KS
+TRICK t=1 win=3 c=KS
+PLAY t=2 p=3 c=QH
+PLAY t=2 p=0 c=KH
+PLAY t=2 p=1 c=AH
+PLAY t=2 p=2 c=JH
+TRICK t=2 win=1 c=AH
+PLAY t=3 p=1 c=10S
+PLAY t=3 p=2 c=6S
+PLAY t=3 p=3 c=2S
+PLAY t=3 p=0 c=AS
+TRICK t=3 win=0 c=AS
+PLAY t=4 p=0 c=10C
+PLAY t=4 p=1 c=7C
+PLAY t=4 p=2 c=QC
+PLAY t=4 p=3 c=KC
+TRICK t=4 win=3 c=KC
+PLAY t=5 p=3 c=3H
+PLAY t=5 p=0 c=6H
+PLAY t=5 p=1 c=7H
+PLAY t=5 p=2 c=8H
+TRICK t=5 win=2 c=8H
+PLAY t=6 p=2 c=JC
+PLAY t=6 p=3 c=9C
+PLAY t=6 p=0 c=3C
+PLAY t=6 p=1 c=3S
+TRICK t=6 win=1 c=3S
+PLAY t=7 p=1 c=5H
+PLAY t=7 p=2 c=9H
+PLAY t=7 p=3 c=10H
+PLAY t=7 p=0 c=2H
+TRICK t=7 win=3 c=10H
+PLAY t=8 p=3 c=2C
+PLAY t=8 p=0 c=4C
+PLAY t=8 p=1 c=QS
+PLAY t=8 p=2 c=5C
+TRICK t=8 win=1 c=QS
+PLAY t=9 p=1 c=JD
+PLAY t=9 p=2 c=3D
+PLAY t=9 p=3 c=QD
+PLAY t=9 p=0 c=9D
+TRICK t=9 win=3 c=QD
+PLAY t=10 p=3 c=10D
+PLAY t=10 p=0 c=2D
+PLAY t=10 p=1 c=KD
+PLAY t=10 p=2 c=6D
+TRICK t=10 win=1 c=KD
+PLAY t=11 p=1 c=AD
+PLAY t=11 p=2 c=7D
+PLAY t=11 p=3 c=7S
+PLAY t=11 p=0 c=5D
+TRICK t=11 win=3 c=7S
+PLAY t=12 p=3 c=6C
+PLAY t=12 p=0 c=5S
+PLAY t=12 p=1 c=4D
+PLAY t=12 p=2 c=AC
+TRICK t=12 win=0 c=5S
+PLAY t=13 p=0 c=JS
+PLAY t=13 p=1 c=8D
+PLAY t=13 p=2 c=4H
+PLAY t=13 p=3 c=8C
+TRICK t=13 win=0 c=JS
+ROUND_END r=2 calls=[4, 4, 2, 3] tricks=[3, 4, 1, 5] delta=[-4.00,4.50,-2.00,-3.00] total=[0.50,8.00,2.50,-0.50]
+MATCH_END winners=[1] scores=[0.50,8.00,2.50,-0.50]

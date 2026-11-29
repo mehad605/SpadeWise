@@ -1,0 +1,22 @@
+{
+  "measured_utc": "2026-11-29T02:34:09.988265+00:00",
+  "source": "android_emulator:warden_api30",
+  "cold_start_samples_ms": [
+    354.0,
+    353.0,
+    361.0,
+    356.0,
+    354.0
+  ],
+  "cold_start_ms": 354.0,
+  "frame_p50_ms": 3.54,
+  "frame_p95_ms": 4.05,
+  "emulator_swap_wait_p95_ms": 15.06,
+  "gfxinfo_raw_p95_ms": 17.0,
+  "gpu_p95_ms": 14.0,
+  "total_frames_measured": 691,
+  "java_heap_mb": 8.4,
+  "native_heap_mb": 17.07,
+  "total_pss_mb": 39.76,
+  "peak_heap_mb": 25.47
+}

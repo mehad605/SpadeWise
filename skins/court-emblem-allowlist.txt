@@ -1,0 +1,31 @@
+# SpadeWise Court-Card Emblem Allowlist (PR-Reviewed)
+# STRICT FACE RULE: Zero faces, humans, animals, creatures, masks, skulls, eyes,
+# pumpkins, ghosts, robots, or silhouettes. Non-figurative heraldic objects ONLY.
+# Format: <emblem_id>:<rank_J_Q_K>:<description>
+
+blade_dagger:J:Symmetric forged heraldic dagger blade
+ornate_key:J:Architectural bow-and-bit vault key
+halberd_spear:J:Minimal diamond-tip halberd spearhead
+lantern_frame:J:Empty wrought-iron hexagonal lantern frame (no face)
+evergreen_bell:J:Geometric ribbed holiday bell with ribbon bow
+iron_gate_key:J:Weathered skeleton gate key with trefoil bow
+lancet_pike:J:Cathedral gothic pointed lance tip
+circuit_blade:J:Chamfered angular circuit data-blade
+
+royal_chalice:Q:Symmetric heraldic goblet chalice
+compass_rose:Q:Eight-point geometric precision compass rose
+crescent_diadem:Q:Minimal geometric crescent and star crest
+briar_leaf_crest:Q:Botanical autumn maple leaf and briar stem
+holly_wreath:Q:Twin symmetrical holly leaves and circular berries
+weathered_hourglass:Q:Geometric twin-cone stone hourglass
+rose_window_rosette:Q:Twelve-petal gothic cathedral rose-window tracery
+prism_core:Q:Nested hexagonal optical crystal prism
+
+imperial_crown:K:Five-spire heraldic baroque crown
+geometric_obelisk:K:Technical faceted precision obelisk
+scepter_orb:K:Minimalist banded orb and vertical finial scepter
+wrought_scepter:K:Twisted wrought-iron lantern finial scepter
+starburst_crown:K:Eight-point winter star and twin-band crown
+stone_monolith:K:Carved architectural archway monolith pillar
+cathedral_spire:K:Pointed gothic spire with quatrefoil frame
+hex_citadel:K:Tiered chamfered neon hexagon citadel crest

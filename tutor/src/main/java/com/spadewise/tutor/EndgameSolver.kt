@@ -16,7 +16,7 @@ import kotlin.math.abs
 internal object EndgameSolver {
     private const val SUIT_MASK: Long = 0x1FFFL
     private const val RANKS_PER_SUIT: Int = 13
-    private const val MAX_SOLVER_NODES: Int = 96
+    private const val MAX_SOLVER_NODES: Int = 128
 
     private class SearchContext(
         val ruleSet: RuleSet,

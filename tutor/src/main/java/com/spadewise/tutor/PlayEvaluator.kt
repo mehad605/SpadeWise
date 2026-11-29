@@ -10,9 +10,9 @@ import kotlin.math.roundToInt
  * CRN (Common Random Numbers) rollout evaluators for candidate calls and plays.
  */
 internal object PlayEvaluator {
-    private const val CALL_REFINE_WORLDS: Int = 140
+    private const val CALL_REFINE_WORLDS: Int = 180
     private const val MIN_WORLDS_PER_MOVE: Int = 16
-    private const val ENDGAME_SOLVER_MAX_HAND: Int = 5
+    private const val ENDGAME_SOLVER_MAX_HAND: Int = 6
 
     @Suppress("LongParameterList")
     fun refineTopCallEvaluations(

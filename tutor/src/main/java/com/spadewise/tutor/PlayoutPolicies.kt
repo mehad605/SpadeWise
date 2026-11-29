@@ -35,9 +35,9 @@ internal object PlayoutPolicies {
         }
 
         val othersMask = remainingAllMask and handMask.inv()
-        val forcedBossSpades = countTopUnbeatableSpades(handMask, othersMask)
+        val forcedWinners = countForcedTopWinners(handMask, othersMask)
         val atOverCap = targetCall > 0 && tricksWon >= targetCall + overTolerance
-        val trappedNearCap = targetCall > 0 && (tricksWon + forcedBossSpades) > targetCall + overTolerance
+        val trappedNearCap = targetCall > 0 && (tricksWon + forcedWinners) > targetCall + overTolerance
         val alreadyMade = targetCall > 0 && tricksWon >= targetCall
         val wantToDuck = atOverCap || trappedNearCap || (policy == BotPolicy.CAUTIOUS && alreadyMade)
 
@@ -62,17 +62,33 @@ internal object PlayoutPolicies {
         }
     }
 
-    private fun countTopUnbeatableSpades(handMask: Long, othersMask: Long): Int {
+    private fun countForcedTopWinners(handMask: Long, othersMask: Long): Int {
         val mySpades = (handMask ushr SPADES_SHIFT) and SUIT_MASK
-        if (mySpades == 0L) return 0
         val otherSpades = (othersMask ushr SPADES_SHIFT) and SUIT_MASK
-        val highestOther = if (otherSpades == 0L) -1 else highestRankIndex(otherSpades)
-        val aboveMask = if (highestOther >= RANKS_PER_SUIT - 1) {
-            0L
-        } else {
-            mySpades and ((SUIT_MASK shl (highestOther + 1)) and SUIT_MASK)
+        var count = 0
+        if (mySpades != 0L) {
+            val highestOther = if (otherSpades == 0L) -1 else highestRankIndex(otherSpades)
+            val aboveMask = if (highestOther >= RANKS_PER_SUIT - 1) {
+                0L
+            } else {
+                mySpades and ((SUIT_MASK shl (highestOther + 1)) and SUIT_MASK)
+            }
+            count += java.lang.Long.bitCount(aboveMask)
         }
-        return java.lang.Long.bitCount(aboveMask)
+        if (otherSpades == 0L) {
+            for (s in 0 until SPADES_SUIT) {
+                val shift = s * RANKS_PER_SUIT
+                val mySuit = (handMask ushr shift) and SUIT_MASK
+                if (mySuit == 0L) continue
+                val otherSuit = (othersMask ushr shift) and SUIT_MASK
+                val highestOther = if (otherSuit == 0L) -1 else highestRankIndex(otherSuit)
+                if (highestOther < RANKS_PER_SUIT - 1) {
+                    val above = mySuit and ((SUIT_MASK shl (highestOther + 1)) and SUIT_MASK)
+                    count += java.lang.Long.bitCount(above)
+                }
+            }
+        }
+        return count
     }
 
     private fun chooseLeadCard(policy: BotPolicy, legalMask: Long, remainingAllMask: Long, wantToDuck: Boolean): Int {
@@ -154,21 +170,33 @@ internal object PlayoutPolicies {
 
     private fun findShortSuitProbe(policy: BotPolicy, legalMask: Long): Int {
         if ((legalMask and SPADES_FULL_MASK) == 0L || policy == BotPolicy.GREEDY) return -1
-        var shortestSuit = -1
-        var shortestLen = 99
+        var bestSuit = -1
+        var bestPriority = Int.MAX_VALUE
         for (s in 0 until SPADES_SUIT) {
             val suitBits = (legalMask ushr (s * RANKS_PER_SUIT)) and SUIT_MASK
             val cnt = java.lang.Long.bitCount(suitBits)
-            if (cnt in 1 until shortestLen) {
-                val lowRank = java.lang.Long.numberOfTrailingZeros(suitBits)
-                if (cnt == 1 && lowRank >= 9) continue
-                shortestLen = cnt
-                shortestSuit = s
+            if (cnt == 0) continue
+            val lowRank = java.lang.Long.numberOfTrailingZeros(suitBits)
+            if (cnt == 1 && lowRank >= 9) continue
+            val hasGuardedKing = cnt == 2 && (suitBits and (1L shl 11)) != 0L
+            val hasGuardedQueen = cnt == 2 && (suitBits and (1L shl 10)) != 0L
+            val priority = cnt * 10 + (
+                if (hasGuardedKing) {
+                    25
+                } else if (hasGuardedQueen) {
+                    12
+                } else {
+                    0
+                }
+                ) + lowRank
+            if (priority < bestPriority) {
+                bestPriority = priority
+                bestSuit = s
             }
         }
-        if (shortestSuit < 0) return -1
-        val suitBits = (legalMask ushr (shortestSuit * RANKS_PER_SUIT)) and SUIT_MASK
-        return shortestSuit * RANKS_PER_SUIT + java.lang.Long.numberOfTrailingZeros(suitBits)
+        if (bestSuit < 0) return -1
+        val suitBits = (legalMask ushr (bestSuit * RANKS_PER_SUIT)) and SUIT_MASK
+        return bestSuit * RANKS_PER_SUIT + java.lang.Long.numberOfTrailingZeros(suitBits)
     }
 
     @Suppress("LongParameterList")
@@ -223,6 +251,7 @@ internal object PlayoutPolicies {
     private fun discardWeakest(legalMask: Long, handMask: Long): Int {
         val nonTrump = legalMask and SPADES_FULL_MASK.inv()
         val pool = if (nonTrump != 0L) nonTrump else legalMask
+        val hasSpades = (handMask and SPADES_FULL_MASK) != 0L
         var bestCard = -1
         var bestScore = Int.MAX_VALUE
         var m = pool
@@ -230,8 +259,17 @@ internal object PlayoutPolicies {
             val id = java.lang.Long.numberOfTrailingZeros(m)
             val suit = id / RANKS_PER_SUIT
             val rank = id % RANKS_PER_SUIT
-            val suitLen = java.lang.Long.bitCount((handMask ushr (suit * RANKS_PER_SUIT)) and SUIT_MASK)
-            val score = rank * 10 + (if (rank >= 10) 40 else 0) + (if (suitLen == 1 && rank < 9) -4 else suitLen)
+            val suitBits = (handMask ushr (suit * RANKS_PER_SUIT)) and SUIT_MASK
+            val suitLen = java.lang.Long.bitCount(suitBits)
+            val isSide = suit != SPADES_SUIT
+            val guardPenalty = when {
+                isSide && suitLen == 2 && rank < 11 && (suitBits and (1L shl 11)) != 0L -> 32
+                isSide && suitLen == 3 && rank < 10 && (suitBits and (1L shl 10)) != 0L -> 14
+                else -> 0
+            }
+            val createsRuffVoid = isSide && suitLen == 1 && rank < 9
+            val voidBonus = if (createsRuffVoid && hasSpades) -16 else suitLen
+            val score = rank * 10 + (if (rank >= 10) 40 else 0) + guardPenalty + voidBonus
             if (score < bestScore) {
                 bestScore = score
                 bestCard = id

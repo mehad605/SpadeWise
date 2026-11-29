@@ -20,8 +20,8 @@ import kotlin.math.roundToInt
  * Strictly adheres to the <= 300 ms time budget (default internal cap 160 ms).
  */
 class TutorEngine(
-    private val defaultCallRollouts: Int = 220,
-    private val defaultPlayWorlds: Int = 160,
+    private val defaultCallRollouts: Int = 260,
+    private val defaultPlayWorlds: Int = 220,
     private val defaultBudgetMs: Long = 160L,
 ) {
     /**
@@ -34,7 +34,7 @@ class TutorEngine(
         val rng = DeterministicRng(seed xor CALL_SALT)
 
         val belief = BeliefState.fromPublicView(view)
-        val profiles = OpponentProfileStore.fromHistory(view.ruleSet.playerCount, view.roundHistory)
+        val profiles = OpponentProfileStore.fromPublicView(view)
         val guaranteed = ClaimsEngine.computeGuaranteedTricks(belief)
 
         val worlds = BeliefSampler.sampleWorlds(belief, profiles, defaultCallRollouts, rng)
@@ -141,7 +141,7 @@ class TutorEngine(
         val rng = DeterministicRng(seed xor PLAY_SALT)
 
         val belief = BeliefState.fromPublicView(view)
-        val profiles = OpponentProfileStore.fromHistory(view.ruleSet.playerCount, view.roundHistory)
+        val profiles = OpponentProfileStore.fromPublicView(view)
         val guaranteed = ClaimsEngine.computeGuaranteedTricks(belief)
         val legal = GameEngine.legalMovesForHand(view.viewerHand, view.currentTrick, view.ruleSet)
         require(legal.isNotEmpty()) { "No legal moves available for seat ${view.viewerIndex}" }
@@ -245,10 +245,10 @@ class TutorEngine(
     private fun pickWorldCount(candidateCount: Int, handSize: Int): Int {
         val base = when {
             candidateCount <= 1 -> 32
-            handSize <= ENDGAME_EXACT_CARDS -> (defaultPlayWorlds * 5) / 4
+            handSize <= ENDGAME_EXACT_CARDS -> (defaultPlayWorlds * 11) / 10
             candidateCount <= 3 -> defaultPlayWorlds
             candidateCount <= 6 -> (defaultPlayWorlds * 3) / 4
-            else -> defaultPlayWorlds / 2
+            else -> (defaultPlayWorlds * 3) / 5
         }
         return base.coerceAtLeast(24)
     }
@@ -256,7 +256,7 @@ class TutorEngine(
     companion object {
         private const val NANOS_PER_MS: Long = 1_000_000L
         private const val MIN_ROLLOUTS: Int = 36
-        private const val ENDGAME_EXACT_CARDS: Int = 5
+        private const val ENDGAME_EXACT_CARDS: Int = 6
         private const val TOP_CANDIDATES_COUNT: Int = 3
         private const val CALL_SALT: Long = 0x1A2B3C4D5E6F7788L
         private const val PLAY_SALT: Long = 0x778899AABBCCDDEEL

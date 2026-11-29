@@ -93,6 +93,18 @@ Every entry records a full `./scripts/verify.sh` run across all 10 hard gates (`
   - Wired `EndgameSolver.solveBestResponseTricks` into `PlayEvaluator.evaluatePlayCandidate` for `<= 5`-card endgames and switched internal EV ranking in `PlayEvaluator.kt` & `TutorAnalytics.kt` from `round2` to `round4`.
 - **Result**: All 10 hard gates **PASS** (`AI p95 = 3.859 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`). Tutor mean pts `2.5234 -> 2.5295` (`make 93.52% -> 93.57%`), `AI_STRENGTH: 25.00 -> 25.10` (`+0.10`), while `CALIBRATION` dipped slightly (`6.57 -> 6.55`) because `SelfPlayBidModel` was still trained on the weaker pre-EndgameSolver Tutor. **SCORE `83.01 -> 83.04` (+0.03)**.
 
+---
+
+## Iteration 7 — `AI_STRENGTH: 25.10 -> 25.22` (`SCORE: 83.04 -> 83.15`, **KEPT**)
+
+- **Hypothesis**: Extending exact `EndgameSolver` search to the final 6 tricks (`MAX_SOLVER_NODES = 128`), adding online in-round public behavioral opponent profiling (`OpponentProfileStore.fromPublicView`), protecting guarded Kings/Queens during leads and discards in `PlayoutPolicies`, and increasing rollout worlds (`260/220`) will measurably strengthen real trick play across the whole round.
+- **Changes**:
+  - `OpponentModel.kt`: added `fromPublicView(view)` updating each seat's `BotPolicy` posterior from strictly public in-round bids and plays (honor dumps under winning cards when below cap, aggressive bids, near-cap ducking).
+  - `PlayoutPolicies.kt`: protected guarded `K-x` / `Q-x-x` honors in `discardWeakest` & `findShortSuitProbe`, rewarded creating low-singleton ruff voids when holding Spades, and counted forced side-suit winners when opponents are out of trumps.
+  - `EndgameSolver.kt`, `PlayEvaluator.kt`, `TutorEngine.kt`: extended exact endgame solver to `<= 6` cards (`128` node budget) and raised rollout worlds (`260` call / `180` refine / `220` play).
+- **Result**: All 10 hard gates **PASS** (`AI p95 = 6.478 ms <= 300 ms`, `G3 = 0` false claims, `ECE = 0.00632`, `100%` concise files). Tutor mean pts `2.5295 -> 2.5369` (`make 93.57% -> 93.69%`, `bust 6.43% -> 6.31%`), `AI_STRENGTH: 25.10 -> 25.22` (`+0.12`), `CODE_HEALTH: 9.48 -> 9.49`, **SCORE `83.04 -> 83.15` (+0.11)**.
+
+
 
 
 

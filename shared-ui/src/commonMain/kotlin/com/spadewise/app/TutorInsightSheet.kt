@@ -114,6 +114,11 @@ fun TutorInsightDrawer(
 
         SpadeAnimatedReveal(visible = showDetailedMath, reduceMotion = reduceMotion) {
             Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.md)) {
+                MathWalkthroughCard(
+                    explanation = explanation,
+                    isPlayPhase = isPlayPhase,
+                    str = str,
+                )
                 if (isPlayPhase && explanation.callEvRows.isNotEmpty()) {
                     SpadeSectionHeading(str.compareCallsHeading)
                     CallEvTable(
@@ -125,6 +130,79 @@ fun TutorInsightDrawer(
                 }
                 detailSections.forEach { sec -> ExplanationNoteBlock(sec, str) }
             }
+        }
+    }
+}
+
+@Composable
+private fun MathWalkthroughCard(
+    explanation: FormattedExplanation,
+    isPlayPhase: Boolean,
+    str: UiStrings,
+) {
+    val skin = LocalSkinTokens.current
+    val shape = RoundedCornerShape(skin.radii.chip)
+    val isBn = str.digits("1") == "১"
+
+    val heading = if (isBn) {
+        "কীভাবে এই হিসাব বের করা হলো (গণিতের ধাপ)"
+    } else {
+        "How We Arrived at This Answer (The Math)"
+    }
+
+    val steps = if (isBn) {
+        listOf(
+            "১. অজানা কার্ডের হিসাব (Hypergeometric): বাকি থাকা অদেখা কার্ড ও প্রতিপক্ষের না থাকা স্যুট (void) ধরে সঠিক কম্বিনেশন C(n, k) দিয়ে স্পেড কাটার ও হাত জেতার সম্ভাবনা বের করা হয়।",
+            "২. শত শত সম্ভাব্য ডিল সিমুলেশন (Monte Carlo PIMC): আপনার হাত ও আগের খেলা তথ্য ঠিক রেখে শত শত বৈধ প্রতিপক্ষের হাত তৈরি করে পুরো রাউন্ড সিমুলেট করা হয়।",
+            if (isPlayPhase) {
+                "৩. প্রত্যাশিত স্কোর (EV): প্রতিটি বৈধ কার্ডের জন্য গড় রাউন্ড স্কোর EV = Sum[ P(k হাত) x Score(কল, k) ] হিসাব করে সবচেয়ে বেশি EV-যুক্ত কার্ড বাছা হয়েছে।"
+            } else {
+                "৩. প্রত্যাশিত স্কোর (EV): প্রতিটি কলের জন্য EV = Sum[ P(k হাত) x Score(কল, k) ] হিসাব করা হয়—বাস্ট (-কল) ঝুঁকি ও নিরাপদ ওভারট্রিক (+0.1) মিলিয়ে সেরা কলটি বাছা হয়েছে।"
+            },
+        )
+    } else {
+        listOf(
+            "1. Exact Unseen-Card Odds (Hypergeometric): Using remaining unseen cards and proven opponent voids, we compute exact binomial combinations C(n, k) to measure suit-split and Spade-ruff risk.",
+            "2. Consistent Deal Simulations (Monte Carlo PIMC): We sample hundreds of hidden opponent deals that strictly obey every observed void, rank cap, and call, then simulate full rounds to the end.",
+            if (isPlayPhase) {
+                "3. Expected Value (EV): For each legal card, we compute EV = Sum[ P(k tricks) x Score(call, k) ] across all simulated deals and pick the card with the highest expected round score."
+            } else {
+                "3. Expected Value (EV): For each call c, we compute EV(c) = Sum[ P(k tricks) x Score(c, k) ], balancing bust penalty (-c) against safe makes (+c + 0.1 per overtrick) to pick the optimal call."
+            },
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(skin.colors.surfaceInset)
+            .border(skin.sizes.strokeHairline, skin.colors.accentPrimary.copy(alpha = 0.55f), shape)
+            .padding(skin.spacing.md),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
+    ) {
+        BasicText(
+            text = heading,
+            style = skin.typography.sectionTitle.copy(color = skin.colors.accentPrimary),
+        )
+        steps.forEach { step ->
+            BasicText(
+                text = str.digits(step),
+                style = skin.typography.bodySecondary.copy(color = skin.colors.textPrimary),
+            )
+        }
+        val bestCardRow = explanation.cardEvRows.firstOrNull()
+        val runnerUpRow = explanation.cardEvRows.getOrNull(1)
+        if (isPlayPhase && bestCardRow != null && runnerUpRow != null) {
+            val compareLine = if (isBn) {
+                "ফলাফল: ${bestCardRow.card.shortLabel} (EV ${bestCardRow.expectedScoreText}) পরবর্তী সেরা কার্ড ${runnerUpRow.card.shortLabel} (EV ${runnerUpRow.expectedScoreText})-এর চেয়ে এগিয়ে।"
+            } else {
+                "Result: ${bestCardRow.card.shortLabel} (EV ${bestCardRow.expectedScoreText}) outperforms runner-up ${runnerUpRow.card.shortLabel} (EV ${runnerUpRow.expectedScoreText})."
+            }
+            BasicText(
+                text = str.digits(compareLine),
+                style = skin.typography.labelMedium.copy(color = skin.colors.statusSuccess),
+            )
         }
     }
 }

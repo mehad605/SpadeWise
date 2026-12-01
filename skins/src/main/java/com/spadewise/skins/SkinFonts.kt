@@ -24,42 +24,45 @@ object SkinFonts {
      * and generous line-heights for Bangla vowel matras & conjuncts, while preserving bespoke
      * deck fonts on playing-card corner indices.
      */
-    fun bengaliTypography(base: SkinTypography): SkinTypography = base.copy(
-        displayFamily = NotoBengali,
-        bodyFamily = NotoBengali,
+    fun bengaliTypography(
+        base: SkinTypography,
+        bengaliFamily: FontFamily = NotoBengali,
+    ): SkinTypography = base.copy(
+        displayFamily = bengaliFamily,
+        bodyFamily = bengaliFamily,
         displayTitle = base.displayTitle.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 36.sp,
             letterSpacing = 0.sp,
         ),
         screenHeading = base.screenHeading.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 30.sp,
             letterSpacing = 0.sp,
         ),
         sectionTitle = base.sectionTitle.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 24.sp,
             letterSpacing = 0.sp,
         ),
         bodyPrimary = base.bodyPrimary.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 24.sp,
         ),
         bodySecondary = base.bodySecondary.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 22.sp,
         ),
         labelMedium = base.labelMedium.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 20.sp,
         ),
         labelSmall = base.labelSmall.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 19.sp,
         ),
         tabularValue = base.tabularValue.copy(
-            fontFamily = NotoBengali,
+            fontFamily = bengaliFamily,
             lineHeight = 21.sp,
         ),
     )

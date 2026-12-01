@@ -38,6 +38,7 @@ kotlin {
                 api(compose.ui)
                 api(compose.foundation)
                 api(compose.material3)
+                api(compose.components.resources)
                 api(libs.kotlinx.coroutines.core)
             }
         }

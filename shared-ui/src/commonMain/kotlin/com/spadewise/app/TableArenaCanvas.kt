@@ -3,6 +3,7 @@ package com.spadewise.app
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -23,8 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,7 +42,9 @@ import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
 import com.spadewise.engine.PlayedCard
+import com.spadewise.engine.Trick
 import com.spadewise.skins.LocalSkinTokens
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
@@ -47,9 +54,9 @@ import kotlin.math.sin
 /**
  * Spatial Call Bridge card table arena.
  *
- * Places opponent seat badges around the felt perimeter (Right, Top, Left for 4 players;
- * evenly distributed around the oval for 2–6 players) and animates every played card flying
- * onto the center felt directly from its player's side of the table.
+ * Places opponent seat badges compactly around the felt rim, animates every played card flying
+ * in from its player's side of the table, holds all 4 cards so the winning card is clearly
+ * highlighted, and then sweeps all 4 cards together toward the trick winner's side.
  */
 @Composable
 internal fun SpatialTableArena(
@@ -63,6 +70,38 @@ internal fun SpatialTableArena(
     val skin = LocalSkinTokens.current
     val playerCount = gs.ruleSet.playerCount
     val density = LocalDensity.current
+
+    // Hold just-completed trick so the 4th card lands, winner highlights, then all 4 sweep to winner
+    var lastCompletedCount by remember(gs.roundNumber) { mutableIntStateOf(gs.completedTricks.size) }
+    var settlingTrick by remember(gs.roundNumber) { mutableStateOf<Trick?>(null) }
+    val sweepProgress = remember(gs.roundNumber) { Animatable(0f) }
+
+    LaunchedEffect(gs.completedTricks.size, gs.roundNumber) {
+        val count = gs.completedTricks.size
+        if (count > lastCompletedCount) {
+            lastCompletedCount = count
+            val finished = gs.completedTricks.lastOrNull()
+            if (finished != null) {
+                settlingTrick = finished
+                sweepProgress.snapTo(0f)
+                if (!state.reduceMotion) {
+                    // Wait for 4th card to land + winner highlight beat
+                    delay(1100L)
+                    // Sweep all 4 cards together to the winner's side
+                    sweepProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
+                    )
+                } else {
+                    delay(100L)
+                }
+                settlingTrick = null
+                sweepProgress.snapTo(0f)
+            }
+        } else {
+            lastCompletedCount = count
+        }
+    }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
@@ -106,18 +145,30 @@ internal fun SpatialTableArena(
             )
         }
 
-        // Center trick cards flying in from each player's seat direction
-        val trickPlays = gs.currentTrick.plays
-        if (trickPlays.isEmpty()) {
+        // Show settling completed trick (all 4 cards + winner highlight + sweep) OR active trick plays
+        val activeSettling = settlingTrick
+        val displayedPlays = activeSettling?.plays ?: gs.currentTrick.plays
+
+        if (displayedPlays.isEmpty()) {
             CenterPhasePrompt(gs = gs, names = names, state = state, str = str)
         } else {
-            val winningSeat = GameEngine.determineTrickWinner(trickPlays).playerIndex
+            val winningSeat = activeSettling?.winnerIndex
+                ?: GameEngine.determineTrickWinner(displayedPlays).playerIndex
             val trickRadiusX = (minDimPx * 0.21f).coerceAtLeast(1f)
             val trickRadiusY = (minDimPx * 0.17f).coerceAtLeast(1f)
-            val launchRadiusX = widthPx * 0.46f
-            val launchRadiusY = heightPx * 0.46f
+            val launchRadiusX = widthPx * 0.44f
+            val launchRadiusY = heightPx * 0.44f
 
-            trickPlays.forEach { play ->
+            val winnerAngle = seatAngleRad(
+                seat = winningSeat,
+                userSeat = userSeat,
+                playerCount = playerCount,
+            )
+            val sweepTargetX = (cos(winnerAngle) * launchRadiusX).toFloat()
+            val sweepTargetY = (sin(winnerAngle) * launchRadiusY).toFloat()
+            val curSweep = if (activeSettling != null) sweepProgress.value else 0f
+
+            displayedPlays.forEach { play ->
                 key(play.card.id) {
                     val angle = seatAngleRad(
                         seat = play.playerIndex,
@@ -128,11 +179,15 @@ internal fun SpatialTableArena(
                         play = play,
                         playerName = names.getOrElse(play.playerIndex) { "S${play.playerIndex + 1}" },
                         isWinning = play.playerIndex == winningSeat,
+                        isTrickSettling = activeSettling != null,
                         angleRad = angle,
                         landedX = (cos(angle) * trickRadiusX).toFloat(),
                         landedY = (sin(angle) * trickRadiusY).toFloat(),
                         launchX = (cos(angle) * launchRadiusX).toFloat(),
                         launchY = (sin(angle) * launchRadiusY).toFloat(),
+                        sweepTargetX = sweepTargetX,
+                        sweepTargetY = sweepTargetY,
+                        sweepFraction = curSweep,
                         state = state,
                     )
                 }
@@ -159,11 +214,6 @@ internal fun SpatialTableArena(
     }
 }
 
-/**
- * Polar angle in screen coordinates (0 = Right, +PI/2 = Bottom, PI = Left, -PI/2 = Top).
- * Anchors [userSeat] at the bottom (+PI/2) and places subsequent seats counter-clockwise
- * around the table: Right -> Top -> Left for 4 players.
- */
 private fun seatAngleRad(seat: Int, userSeat: Int, playerCount: Int): Double {
     val rel = (seat - userSeat).mod(playerCount)
     return PI / 2.0 - (2.0 * PI * rel.toDouble() / playerCount.toDouble())
@@ -217,11 +267,15 @@ private fun DirectionalTrickCard(
     play: PlayedCard,
     playerName: String,
     isWinning: Boolean,
+    isTrickSettling: Boolean,
     angleRad: Double,
     landedX: Float,
     landedY: Float,
     launchX: Float,
     launchY: Float,
+    sweepTargetX: Float,
+    sweepTargetY: Float,
+    sweepFraction: Float,
     state: AppUiState,
 ) {
     val skin = LocalSkinTokens.current
@@ -250,12 +304,20 @@ private fun DirectionalTrickCard(
     }
 
     val p = progress.value
-    val curX = launchX + (landedX - launchX) * p
-    val curY = launchY + (landedY - launchY) * p
-    val curRot = launchTiltDeg + (restingTiltDeg - launchTiltDeg) * p
-    val winBoost = if (isWinning) 1.05f else 0.96f
-    val curScale = (1.14f + (winBoost - 1.14f) * p).coerceAtLeast(0.85f)
-    val curAlpha = (p * 1.8f).coerceIn(0f, 1f)
+    val baseX = launchX + (landedX - launchX) * p
+    val baseY = launchY + (landedY - launchY) * p
+    val curX = baseX + (sweepTargetX - baseX) * sweepFraction
+    val curY = baseY + (sweepTargetY - baseY) * sweepFraction
+
+    val curRot = (launchTiltDeg + (restingTiltDeg - launchTiltDeg) * p) * (1f - sweepFraction)
+    val winBoost = when {
+        isWinning && isTrickSettling -> 1.10f
+        isWinning -> 1.05f
+        else -> 0.96f
+    }
+    val landedScale = (1.14f + (winBoost - 1.14f) * p).coerceAtLeast(0.85f)
+    val curScale = landedScale * (1f - 0.45f * sweepFraction)
+    val curAlpha = ((p * 1.8f).coerceIn(0f, 1f)) * (1f - sweepFraction)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

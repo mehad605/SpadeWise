@@ -11,10 +11,16 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.LocalSkinTokens
 import com.spadewise.skins.SkinFonts
 import com.spadewise.skins.SkinRegistry
+import org.jetbrains.compose.resources.Font
+import spadewise.shared_ui.generated.resources.Res
+import spadewise.shared_ui.generated.resources.noto_sans_bengali_bold
+import spadewise.shared_ui.generated.resources.noto_sans_bengali_medium
 
 /** Platform-specific back-button handler (Android predictive Back; Web no-op). */
 @Composable
@@ -27,9 +33,19 @@ expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 @Composable
 fun SpadeWiseAppRoot(state: AppUiState, onIntent: (AppIntent) -> Unit) {
     val baseSkin = SkinRegistry.findById(state.skinId)
-    val effectiveSkin = remember(baseSkin.id, state.locale) {
-        if (state.locale == ExplanationLocale.BN) {
-            baseSkin.copy(typography = SkinFonts.bengaliTypography(baseSkin.typography))
+    val bengaliFontFamily = if (state.locale == ExplanationLocale.BN) {
+        FontFamily(
+            Font(Res.font.noto_sans_bengali_medium, FontWeight.Normal),
+            Font(Res.font.noto_sans_bengali_medium, FontWeight.Medium),
+            Font(Res.font.noto_sans_bengali_bold, FontWeight.SemiBold),
+            Font(Res.font.noto_sans_bengali_bold, FontWeight.Bold),
+        )
+    } else {
+        null
+    }
+    val effectiveSkin = remember(baseSkin.id, state.locale, bengaliFontFamily) {
+        if (state.locale == ExplanationLocale.BN && bengaliFontFamily != null) {
+            baseSkin.copy(typography = SkinFonts.bengaliTypography(baseSkin.typography, bengaliFontFamily))
         } else {
             baseSkin
         }

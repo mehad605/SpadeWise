@@ -43,12 +43,14 @@ class SpadeWiseSessionHolder(
     fun onIntent(intent: AppIntent) {
         scope.launch {
             val prevHistorySize = controller.state.matchHistory.size
+            val prevCompletedTricks = controller.state.gameState?.completedTricks?.size ?: 0
             val next = withContext(computeDispatcher) {
                 controller.dispatch(intent)
             }
             _uiState.value = next
             persistIfChanged(intent, next, prevHistorySize)
-            scheduleAutoStepIfNeeded(next)
+            val trickJustCompleted = (next.gameState?.completedTricks?.size ?: 0) > prevCompletedTricks
+            scheduleAutoStepIfNeeded(next, trickJustCompleted = trickJustCompleted)
         }
     }
 
@@ -65,14 +67,19 @@ class SpadeWiseSessionHolder(
         }
     }
 
-    private fun scheduleAutoStepIfNeeded(current: AppUiState) {
+    private fun scheduleAutoStepIfNeeded(current: AppUiState, trickJustCompleted: Boolean = false) {
         if (current.screen != AppScreen.TABLE || current.quizComparison != null) return
         val gs = current.gameState ?: return
         if (gs.phase != GamePhase.BIDDING && gs.phase != GamePhase.PLAYING) return
         val mode = current.seatModes.getOrElse(gs.currentPlayerIndex) { SeatControlMode.AI_OPPONENT }
         if (mode == SeatControlMode.AI_OPPONENT) {
             scope.launch {
-                delay(if (current.reduceMotion) 60L else 320L)
+                val pauseMs = when {
+                    current.reduceMotion -> 80L
+                    trickJustCompleted -> 1650L
+                    else -> 420L
+                }
+                delay(pauseMs)
                 val latest = controller.state
                 if (latest.screen == AppScreen.TABLE &&
                     latest.gameState === gs &&

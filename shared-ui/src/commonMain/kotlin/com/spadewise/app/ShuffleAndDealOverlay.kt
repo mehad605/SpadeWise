@@ -34,6 +34,10 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.spadewise.cards.PlayingCardView
 import com.spadewise.skins.LocalSkinTokens
 import kotlin.math.PI
@@ -61,6 +65,7 @@ internal fun ShuffleAndDealOverlay(
     val progress = remember(nonce) { Animatable(0f) }
     var finished by remember(nonce) { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
+    val skipFocusRequester = remember { FocusRequester() }
     val interactionSource = remember { MutableInteractionSource() }
 
     val finishOnce: (Boolean) -> Unit = { isSkip ->
@@ -71,7 +76,7 @@ internal fun ShuffleAndDealOverlay(
     }
 
     LaunchedEffect(nonce, reduceMotion, mode) {
-        runCatching { focusRequester.requestFocus() }
+        runCatching { skipFocusRequester.requestFocus() }
         val durationMs = when {
             reduceMotion -> 160
             mode == DealAnimationMode.RESHUFFLE -> 1300
@@ -99,15 +104,14 @@ internal fun ShuffleAndDealOverlay(
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
-                when {
-                    event.type == KeyEventType.KeyDown && event.key == Key.Escape -> {
-                        finishOnce(true)
-                        true
-                    }
-                    event.key == Key.Tab -> true
-                    else -> false
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    finishOnce(true)
+                    true
+                } else {
+                    false
                 }
             }
+            .semantics { isTraversalGroup = true }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -126,11 +130,15 @@ internal fun ShuffleAndDealOverlay(
             BasicText(
                 text = statusText,
                 style = skin.typography.sectionTitle.copy(color = skin.colors.onAccentPrimary),
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
             SpadeSecondaryButton(
                 text = str.skipBtn,
                 onClick = { finishOnce(true) },
                 tag = "btn_skip_deal_animation",
+                modifier = Modifier
+                    .focusRequester(skipFocusRequester)
+                    .focusable(),
             )
         }
 

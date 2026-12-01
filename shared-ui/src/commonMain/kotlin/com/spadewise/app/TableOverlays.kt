@@ -29,8 +29,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.spadewise.engine.GameState
 import com.spadewise.skins.LocalSkinTokens
 
@@ -45,72 +47,90 @@ internal fun TableOverlaysHost(
 ) {
     val skin = LocalSkinTokens.current
     val animMs = if (state.reduceMotion) 0 else 220
+    val hasSecondaryModal = state.isDealingAnimationActive ||
+        state.pendingDeckAction != null ||
+        state.showMidGameRulesEditor ||
+        state.showCheatCard
 
-    AnimatedVisibility(
-        visible = state.showScoreboard,
-        enter = fadeIn(tween(animMs)) + scaleIn(tween(animMs), initialScale = 0.94f),
-        exit = fadeOut(tween(animMs / 2)) + scaleOut(tween(animMs / 2), targetScale = 0.96f),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(
+                if (hasSecondaryModal) {
+                    Modifier
+                        .focusProperties { canFocus = false }
+                        .clearAndSetSemantics {}
+                } else {
+                    Modifier
+                },
+            ),
     ) {
-        ModalScrim(onDismiss = { onIntent(AppIntent.ToggleScoreboard) }) {
-            ScoreboardOverlay(
-                gs = gs,
-                names = names,
-                str = str,
-                onClose = { onIntent(AppIntent.ToggleScoreboard) },
-            )
+        AnimatedVisibility(
+            visible = state.showScoreboard,
+            enter = fadeIn(tween(animMs)) + scaleIn(tween(animMs), initialScale = 0.94f),
+            exit = fadeOut(tween(animMs / 2)) + scaleOut(tween(animMs / 2), targetScale = 0.96f),
+        ) {
+            ModalScrim(onDismiss = { onIntent(AppIntent.ToggleScoreboard) }) {
+                ScoreboardOverlay(
+                    gs = gs,
+                    names = names,
+                    str = str,
+                    onClose = { onIntent(AppIntent.ToggleScoreboard) },
+                )
+            }
         }
-    }
 
-    AnimatedVisibility(
-        visible = state.showTableMenu,
-        enter = fadeIn(tween(animMs)) + scaleIn(tween(animMs), initialScale = 0.94f),
-        exit = fadeOut(tween(animMs / 2)) + scaleOut(tween(animMs / 2), targetScale = 0.96f),
-    ) {
-        ModalScrim(onDismiss = { onIntent(AppIntent.ToggleTableMenu) }) {
-            TableOptionsSheet(state = state, str = str, onIntent = onIntent)
+        AnimatedVisibility(
+            visible = state.showTableMenu,
+            enter = fadeIn(tween(animMs)) + scaleIn(tween(animMs), initialScale = 0.94f),
+            exit = fadeOut(tween(animMs / 2)) + scaleOut(tween(animMs / 2), targetScale = 0.96f),
+        ) {
+            ModalScrim(onDismiss = { onIntent(AppIntent.ToggleTableMenu) }) {
+                TableOptionsSheet(state = state, str = str, onIntent = onIntent)
+            }
         }
-    }
 
-    AnimatedVisibility(
-        visible = state.tutorDrawerExpanded,
-        enter = fadeIn(tween(animMs)) + slideInVertically(tween(animMs)) { it / 3 },
-        exit = fadeOut(tween(animMs / 2)) + slideOutVertically(tween(animMs)) { it / 3 },
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(skin.colors.scrim)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { onIntent(AppIntent.ToggleTutorDrawer) },
-                    ),
-            )
-            TutorInsightDrawer(
-                explanation = state.activeExplanation,
-                str = str,
-                showDetailedMath = state.showDetailedMath,
-                reduceMotion = state.reduceMotion,
-                onToggleDetailedMath = { onIntent(AppIntent.ToggleDetailedMath) },
-                onClose = { onIntent(AppIntent.ToggleTutorDrawer) },
-                explanationLevel = state.explanationLevel,
-                selectedStepIndex = state.selectedMathStepIndex,
-                showWorkedExample = state.showWorkedExample,
-                activeTooltipTermId = state.activeTooltipTermId,
-                lastTrickOutcome = state.lastTrickOutcome,
-                locale = state.locale,
-                onSelectLevel = { onIntent(AppIntent.SetExplanationLevel(it)) },
-                onSelectStep = { onIntent(AppIntent.SelectMathStep(it)) },
-                onToggleWorkedExample = { onIntent(AppIntent.ToggleWorkedExample) },
-                onOpenCheatCard = { onIntent(AppIntent.ToggleCheatCard) },
-                onToggleTooltip = { onIntent(AppIntent.OpenGlossaryTooltip(it)) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(skin.spacing.md)
-                    .fillMaxHeight(0.82f),
-            )
+        AnimatedVisibility(
+            visible = state.tutorDrawerExpanded,
+            enter = fadeIn(tween(animMs)) + slideInVertically(tween(animMs)) { it / 3 },
+            exit = fadeOut(tween(animMs / 2)) + slideOutVertically(tween(animMs)) { it / 3 },
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(skin.colors.scrim)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onIntent(AppIntent.ToggleTutorDrawer) },
+                        ),
+                )
+                TutorInsightDrawer(
+                    explanation = state.activeExplanation,
+                    str = str,
+                    showDetailedMath = state.showDetailedMath,
+                    reduceMotion = state.reduceMotion,
+                    onToggleDetailedMath = { onIntent(AppIntent.ToggleDetailedMath) },
+                    onClose = { onIntent(AppIntent.ToggleTutorDrawer) },
+                    explanationLevel = state.explanationLevel,
+                    selectedStepIndex = state.selectedMathStepIndex,
+                    showWorkedExample = state.showWorkedExample,
+                    activeTooltipTermId = state.activeTooltipTermId,
+                    lastTrickOutcome = state.lastTrickOutcome,
+                    locale = state.locale,
+                    onSelectLevel = { onIntent(AppIntent.SetExplanationLevel(it)) },
+                    onSelectStep = { onIntent(AppIntent.SelectMathStep(it)) },
+                    onToggleWorkedExample = { onIntent(AppIntent.ToggleWorkedExample) },
+                    onOpenCheatCard = { onIntent(AppIntent.ToggleCheatCard) },
+                    onToggleTooltip = { onIntent(AppIntent.OpenGlossaryTooltip(it)) },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(skin.spacing.md)
+                        .fillMaxHeight(0.82f),
+                )
+            }
         }
     }
 
@@ -119,41 +139,8 @@ internal fun TableOverlaysHost(
 
 @Composable
 private fun TableSecondaryModals(state: AppUiState, gs: GameState, str: UiStrings, onIntent: (AppIntent) -> Unit) {
-    if (state.showCheatCard) {
-        ModalScrim(onDismiss = { onIntent(AppIntent.ToggleCheatCard) }) {
-            TableCheatCardOverlay(
-                locale = state.locale,
-                str = str,
-                onClose = { onIntent(AppIntent.ToggleCheatCard) },
-            )
-        }
-    }
-    if (state.showMidGameRulesEditor) {
-        val draft = state.midGameRuleDraft ?: gs.ruleSet
-        ModalScrim(onDismiss = { onIntent(AppIntent.CloseMidGameRulesEditor) }) {
-            MidGameRulesEditorOverlay(
-                draft = draft,
-                plan = state.midGameRulePlan,
-                locale = state.locale,
-                str = str,
-                onUpdateDraft = { onIntent(AppIntent.UpdateMidGameRuleDraft(it)) },
-                onApply = { repairs -> onIntent(AppIntent.ApplyMidGameRules(repairs)) },
-                onCancel = { onIntent(AppIntent.CloseMidGameRulesEditor) },
-            )
-        }
-    }
-    state.pendingDeckAction?.let { kind ->
-        ModalScrim(onDismiss = {}) {
-            DeckActionConfirmDialog(
-                kind = kind,
-                str = str,
-                onConfirm = { onIntent(AppIntent.ConfirmDeckAction) },
-                onCancel = { onIntent(AppIntent.CancelDeckAction) },
-            )
-        }
-    }
-    if (state.isDealingAnimationActive) {
-        ShuffleAndDealOverlay(
+    when {
+        state.isDealingAnimationActive -> ShuffleAndDealOverlay(
             nonce = state.dealAnimationNonce,
             playerCount = gs.ruleSet.playerCount,
             mode = state.dealAnimationMode,
@@ -162,6 +149,35 @@ private fun TableSecondaryModals(state: AppUiState, gs: GameState, str: UiString
             onComplete = { onIntent(AppIntent.CompleteDealAnimation) },
             onSkip = { onIntent(AppIntent.SkipDealAnimation) },
         )
+        state.pendingDeckAction != null -> ModalScrim(onDismiss = {}) {
+            DeckActionConfirmDialog(
+                kind = state.pendingDeckAction,
+                str = str,
+                onConfirm = { onIntent(AppIntent.ConfirmDeckAction) },
+                onCancel = { onIntent(AppIntent.CancelDeckAction) },
+            )
+        }
+        state.showMidGameRulesEditor -> {
+            val draft = state.midGameRuleDraft ?: gs.ruleSet
+            ModalScrim(onDismiss = { onIntent(AppIntent.CloseMidGameRulesEditor) }) {
+                MidGameRulesEditorOverlay(
+                    draft = draft,
+                    plan = state.midGameRulePlan,
+                    locale = state.locale,
+                    str = str,
+                    onUpdateDraft = { onIntent(AppIntent.UpdateMidGameRuleDraft(it)) },
+                    onApply = { repairs -> onIntent(AppIntent.ApplyMidGameRules(repairs)) },
+                    onCancel = { onIntent(AppIntent.CloseMidGameRulesEditor) },
+                )
+            }
+        }
+        state.showCheatCard -> ModalScrim(onDismiss = { onIntent(AppIntent.ToggleCheatCard) }) {
+            TableCheatCardOverlay(
+                locale = state.locale,
+                str = str,
+                onClose = { onIntent(AppIntent.ToggleCheatCard) },
+            )
+        }
     }
 }
 

@@ -186,6 +186,7 @@ class GameSessionController(
             selectedMathStepIndex = null,
             highlightedStepCards = emptySet(),
             activeTooltipTermId = null,
+            activeInsight = if (noLeak) null else current.activeInsight,
             activeExplanation = reformattedExp,
         )
         val trickOutcome = next.gameState?.let {
@@ -482,7 +483,7 @@ class GameSessionController(
             selectedCard = null,
             highlightedStepCards = emptySet(),
             selectedMathStepIndex = null,
-            activeInsight = insight ?: current.activeInsight,
+            activeInsight = if (noLeak) null else (safeInsight ?: current.activeInsight),
             activeExplanation = formatted,
             lastCallStampText = stamp,
             lastTrickOutcome = trickOutcome,

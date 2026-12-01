@@ -22,7 +22,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.spadewise.cards.LocalSharedShimmerPhase
 import com.spadewise.cards.MaterialShimmer
@@ -47,6 +49,13 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
     val userSeat = state.userSeatIndex.coerceIn(0, gs.ruleSet.playerCount - 1)
     val names = state.playerNames.take(gs.ruleSet.playerCount)
     val sharedShimmer = MaterialShimmer.rememberShimmerPhaseState(skin = skin, reduceMotion = state.reduceMotion)
+    val hasBlockingOverlay = state.showScoreboard ||
+        state.showTableMenu ||
+        state.tutorDrawerExpanded ||
+        state.showCheatCard ||
+        state.showMidGameRulesEditor ||
+        state.pendingDeckAction != null ||
+        state.isDealingAnimationActive
 
     CompositionLocalProvider(LocalSharedShimmerPhase provides sharedShimmer) {
         Box(modifier = modifier.fillMaxSize()) {
@@ -56,7 +65,16 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                 modifier = Modifier
                     .fillMaxSize()
                     .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm),
+                    .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm)
+                    .then(
+                        if (hasBlockingOverlay) {
+                            Modifier
+                                .focusProperties { canFocus = false }
+                                .clearAndSetSemantics {}
+                        } else {
+                            Modifier
+                        },
+                    ),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 TableTopBar(state = state, gs = gs, str = str, userSeat = userSeat, onIntent = onIntent)

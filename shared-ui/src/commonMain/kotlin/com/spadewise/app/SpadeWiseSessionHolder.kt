@@ -1,0 +1,86 @@
+package com.spadewise.app
+
+import com.spadewise.engine.GamePhase
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Shared multiplatform MVI state holder coordinating [GameSessionController] and [PreferencesRepository].
+ * Used identically by Android (`SpadeWiseViewModel`) and Web (`Main.kt`).
+ */
+class SpadeWiseSessionHolder(
+    private val prefs: PreferencesRepository,
+    private val scope: CoroutineScope,
+    private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val controller = GameSessionController()
+    private val _uiState = MutableStateFlow(controller.state)
+
+    /** Immutable state stream observed by Compose on Android and Web. */
+    val uiState: StateFlow<AppUiState> = _uiState.asStateFlow()
+
+    init {
+        scope.launch {
+            val saved = prefs.load()
+            _uiState.value = controller.applyPersistedPreferences(
+                skinId = saved.skinId,
+                fourColorDeck = saved.fourColorDeck,
+                reduceMotion = saved.reduceMotion,
+                history = saved.matchHistory,
+                locale = saved.locale,
+            )
+        }
+    }
+
+    /** Dispatches a single UI [intent], running AI/engine work on [computeDispatcher]. */
+    fun onIntent(intent: AppIntent) {
+        scope.launch {
+            val prevHistorySize = controller.state.matchHistory.size
+            val next = withContext(computeDispatcher) {
+                controller.dispatch(intent)
+            }
+            _uiState.value = next
+            persistIfChanged(intent, next, prevHistorySize)
+            scheduleAutoStepIfNeeded(next)
+        }
+    }
+
+    private suspend fun persistIfChanged(intent: AppIntent, next: AppUiState, prevHistorySize: Int) {
+        when (intent) {
+            is AppIntent.SelectSkin -> prefs.saveSkinId(next.skinId)
+            is AppIntent.SetFourColorDeck -> prefs.saveFourColorDeck(next.fourColorDeck)
+            is AppIntent.SetReduceMotion -> prefs.saveReduceMotion(next.reduceMotion)
+            is AppIntent.SetLocale -> prefs.saveLocale(next.locale)
+            else -> Unit
+        }
+        if (next.matchHistory.size != prevHistorySize) {
+            prefs.saveHistory(next.matchHistory)
+        }
+    }
+
+    private fun scheduleAutoStepIfNeeded(current: AppUiState) {
+        if (current.screen != AppScreen.TABLE || current.quizComparison != null) return
+        val gs = current.gameState ?: return
+        if (gs.phase != GamePhase.BIDDING && gs.phase != GamePhase.PLAYING) return
+        val mode = current.seatModes.getOrElse(gs.currentPlayerIndex) { SeatControlMode.AI_OPPONENT }
+        if (mode == SeatControlMode.AI_OPPONENT) {
+            scope.launch {
+                delay(if (current.reduceMotion) 60L else 320L)
+                val latest = controller.state
+                if (latest.screen == AppScreen.TABLE &&
+                    latest.gameState === gs &&
+                    latest.quizComparison == null
+                ) {
+                    onIntent(AppIntent.StepBotOrTutor)
+                }
+            }
+        }
+    }
+}

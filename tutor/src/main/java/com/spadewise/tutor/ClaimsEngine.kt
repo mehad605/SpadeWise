@@ -181,7 +181,7 @@ object ClaimsEngine {
         val unseenSuit = (belief.unseenMask ushr shift) and 0x1FFFL
         if (rank.ordinal >= Card.RANKS_PER_SUIT - 1) return 0
         val aboveMask = (0x1FFFL shl (rank.ordinal + 1)) and 0x1FFFL
-        return java.lang.Long.bitCount(unseenSuit and aboveMask)
+        return (unseenSuit and aboveMask).countOneBits()
     }
 
     private fun seatsStillToActAfterViewer(belief: BeliefState): List<Int> {

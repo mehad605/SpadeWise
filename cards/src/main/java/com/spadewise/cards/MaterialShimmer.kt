@@ -1,8 +1,5 @@
 package com.spadewise.cards
 
-import android.graphics.RuntimeShader
-import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -14,14 +11,12 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.nativeCanvas
 import com.spadewise.skins.SkinDefinition
 import kotlin.math.PI
 import kotlin.math.cos
@@ -36,8 +31,9 @@ val LocalSharedShimmerPhase = compositionLocalOf<State<Float>?> { null }
 /**
  * Animated metallic foil & micro-glitter shimmer overlay.
  *
- * Uses a native AGSL [RuntimeShader] on Android 13+ (API 33+) and gracefully falls back to a
- * zero-allocation translated [Brush.linearGradient] specular sweep on API < 33. Respects [reduceMotion].
+ * Uses a native AGSL RuntimeShader on Android 13+ (API 33+) and gracefully falls back to a
+ * zero-allocation translated [Brush.linearGradient] specular sweep on API < 33 and Web.
+ * Respects [reduceMotion].
  */
 object MaterialShimmer {
     private const val FOIL_AGSL = """
@@ -104,11 +100,7 @@ object MaterialShimmer {
             start = Offset(size.width * 0.5f - dx, size.height * 0.5f - dy),
             end = Offset(size.width * 0.5f + dx, size.height * 0.5f + dy),
         )
-        val sb = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shaderHolder is RuntimeShader) {
-            ShaderBrush(shaderHolder)
-        } else {
-            null
-        }
+        val sb = PlatformFoilShader.createShaderBrushOrNull(shaderHolder)
         return CachedSweepBrush(
             brush = brush,
             dx = dx,
@@ -144,20 +136,11 @@ object MaterialShimmer {
         )
     }
 
-    /** Creates a cached AGSL shader on API 33+, or `null` on older APIs. */
+    /** Creates a cached AGSL shader on Android API 33+, or `null` on older APIs / Web. */
     @Composable
     fun rememberFoilShaderOrNull(): Any? = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            createShaderApi33()
-        } else {
-            null
-        }
+        PlatformFoilShader.createShaderOrNull(FOIL_AGSL)
     }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun createShaderApi33(): RuntimeShader? = runCatching {
-        RuntimeShader(FOIL_AGSL)
-    }.getOrNull()
 
     /** Zero-allocation shimmer draw using a pre-built [CachedSweepBrush]. */
     fun DrawScope.drawCachedFoilOverlay(
@@ -169,20 +152,16 @@ object MaterialShimmer {
         val mat = skin.material
         if (mat.shimmerIntensity <= 0.01f) return
 
-        val shaderBrush = cached.shaderBrush
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (shaderHolder is RuntimeShader &&
-                shaderBrush != null &&
-                drawContext.canvas.nativeCanvas.isHardwareAccelerated
-            ) {
-                drawAgslFoil(
-                    shader = shaderHolder,
-                    shaderBrush = shaderBrush,
+        with(PlatformFoilShader) {
+            if (tryDrawAgslFoil(
+                    shaderHolder = shaderHolder,
+                    shaderBrush = cached.shaderBrush,
                     skin = skin,
                     phase = phase,
                     angleRad = cached.angleRad,
                     cornerRadiusPx = cached.cornerRadiusPx,
                 )
+            ) {
                 return
             }
         }
@@ -197,28 +176,5 @@ object MaterialShimmer {
                 size = size,
             )
         }
-    }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun DrawScope.drawAgslFoil(
-        shader: RuntimeShader,
-        shaderBrush: ShaderBrush,
-        skin: SkinDefinition,
-        phase: Float,
-        angleRad: Float,
-        cornerRadiusPx: Float,
-    ) {
-        val mat = skin.material
-        val sheen = mat.metallicSweepColor
-        shader.setFloatUniform("uResolution", size.width, size.height)
-        shader.setFloatUniform("uPhase", phase)
-        shader.setFloatUniform("uAngleRad", angleRad)
-        shader.setFloatUniform("uIntensity", mat.shimmerIntensity)
-        shader.setFloatUniform("uGlitter", mat.glitterDensity)
-        shader.setFloatUniform("uSheenColor", sheen.red, sheen.green, sheen.blue, 1f)
-        drawRoundRect(
-            brush = shaderBrush,
-            cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
-        )
     }
 }

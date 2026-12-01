@@ -77,7 +77,7 @@ internal fun OpponentSeatsStrip(gs: GameState, userSeat: Int, names: List<String
 }
 
 @Composable
-private fun OpponentSeatChip(
+internal fun OpponentSeatChip(
     seat: Int,
     gs: GameState,
     name: String,

@@ -154,7 +154,7 @@ internal object EndgameSolver {
             }
 
             val chosenCard = if (isSingleMove) {
-                java.lang.Long.numberOfTrailingZeros(legal)
+                legal.countTrailingZeroBits()
             } else {
                 val oppSeed = ctx.worldSeed xor (cur.seat.toLong() * 0x517CC1B727220A95L) xor cur.remMask
                 PlayoutPolicies.choosePolicyCard(
@@ -183,7 +183,7 @@ internal object EndgameSolver {
         var m = reducedLegal
         while (m != 0L) {
             ctx.nodesVisited++
-            val cardId = java.lang.Long.numberOfTrailingZeros(m)
+            val cardId = m.countTrailingZeroBits()
             val next = cur.copy()
             next.applyCard(cardId, ctx.ruleSet)
             val tr = search(ctx, next)
@@ -222,7 +222,7 @@ internal object EndgameSolver {
             }
             var prevRank = -1
             while (suitLegal != 0L) {
-                val r = java.lang.Long.numberOfTrailingZeros(suitLegal)
+                val r = suitLegal.countTrailingZeroBits()
                 val distinct = if (prevRank < 0) {
                     true
                 } else {

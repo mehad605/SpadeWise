@@ -212,7 +212,7 @@ object BeliefSampler {
     fun estimateHandStrengthTricks(handMask: Long, playerCount: Int): Double {
         val scale = 4.0 / playerCount.toDouble()
         val spades = (handMask ushr (Suit.SPADES.ordinal * Card.RANKS_PER_SUIT)) and 0x1FFFL
-        val spadeCount = java.lang.Long.bitCount(spades)
+        val spadeCount = spades.countOneBits()
         val trumpScore = estimateTrumpTricks(spades, spadeCount)
         val sideScore = estimateSideSuitTricks(handMask, spadeCount)
         return ((trumpScore + sideScore) * scale).coerceAtLeast(0.0)
@@ -235,7 +235,7 @@ object BeliefSampler {
         for (suit in Suit.entries) {
             if (suit.isTrump) continue
             val bits = (handMask ushr (suit.ordinal * Card.RANKS_PER_SUIT)) and 0x1FFFL
-            val cnt = java.lang.Long.bitCount(bits)
+            val cnt = bits.countOneBits()
             if (cnt == 0) voids++
             if (cnt == 1) singletons++
             if (hasRank(bits, Rank.ACE)) score += if (cnt <= 4) 0.82 else 0.68

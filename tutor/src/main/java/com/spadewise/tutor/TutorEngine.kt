@@ -8,6 +8,8 @@ import com.spadewise.engine.GameState
 import com.spadewise.engine.PublicGameView
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /**
  * Pure Kotlin/JVM Call Bridge Tutor AI:
@@ -29,8 +31,8 @@ class TutorEngine(
      */
     fun adviseCall(view: PublicGameView, seed: Long, budgetMs: Long = defaultBudgetMs): CallInsight {
         require(view.phase == GamePhase.BIDDING) { "adviseCall requires BIDDING phase, got ${view.phase}" }
-        val startNs = System.nanoTime()
-        val deadlineNs = startNs + budgetMs * NANOS_PER_MS
+        val startMark = TimeSource.Monotonic.markNow()
+        val deadline = startMark + budgetMs.milliseconds
         val rng = DeterministicRng(seed xor CALL_SALT)
 
         val belief = BeliefState.fromPublicView(view)
@@ -47,7 +49,7 @@ class TutorEngine(
         val baseCalls = IntArray(n) { seat -> view.calls[seat] ?: 0 }
 
         for (wIdx in worlds.indices) {
-            if (wIdx >= MIN_ROLLOUTS && System.nanoTime() >= deadlineNs) break
+            if (wIdx >= MIN_ROLLOUTS && deadline.hasPassedNow()) break
             val world = worlds[wIdx]
             val estimatedCalls = IntArray(n) { seat ->
                 val announced = baseCalls[seat]
@@ -96,7 +98,7 @@ class TutorEngine(
             rawProb = rawProb,
             baseEvaluations = baseEvaluations,
             guaranteedMin = guaranteed.guaranteedTricks,
-            deadlineNs = deadlineNs,
+            deadline = deadline,
             rng = rng.derive(0x5151L),
         )
         val evaluations = refined.evaluations
@@ -110,7 +112,7 @@ class TutorEngine(
         val expectedTricks = TutorAnalytics.expectedTricksOf(distribution)
 
         val suitOdds = TutorAnalytics.computeKeySuitOdds(belief, worlds)
-        val elapsedMs = ((System.nanoTime() - startNs) / NANOS_PER_MS).coerceAtLeast(0L)
+        val elapsedMs = startMark.elapsedNow().inWholeMilliseconds.coerceAtLeast(0L)
 
         return CallInsight(
             viewerIndex = view.viewerIndex,
@@ -136,8 +138,8 @@ class TutorEngine(
      */
     fun advisePlay(view: PublicGameView, seed: Long, budgetMs: Long = defaultBudgetMs): PlayInsight {
         require(view.phase == GamePhase.PLAYING) { "advisePlay requires PLAYING phase, got ${view.phase}" }
-        val startNs = System.nanoTime()
-        val deadlineNs = startNs + budgetMs * NANOS_PER_MS
+        val startMark = TimeSource.Monotonic.markNow()
+        val deadline = startMark + budgetMs.milliseconds
         val rng = DeterministicRng(seed xor PLAY_SALT)
 
         val belief = BeliefState.fromPublicView(view)
@@ -164,7 +166,7 @@ class TutorEngine(
             guaranteed = guaranteed,
             candidates = candidates,
             worlds = worlds,
-            deadlineNs = deadlineNs,
+            deadline = deadline,
             rng = rng,
         )
 
@@ -182,7 +184,7 @@ class TutorEngine(
         val bestDist = distByCard[best.card] ?: DoubleArray(view.ruleSet.handSize + 1)
 
         val suitOdds = TutorAnalytics.computeKeySuitOdds(belief, worlds)
-        val elapsedMs = ((System.nanoTime() - startNs) / NANOS_PER_MS).coerceAtLeast(0L)
+        val elapsedMs = startMark.elapsedNow().inWholeMilliseconds.coerceAtLeast(0L)
 
         return PlayInsight(
             viewerIndex = view.viewerIndex,
@@ -254,7 +256,6 @@ class TutorEngine(
     }
 
     companion object {
-        private const val NANOS_PER_MS: Long = 1_000_000L
         private const val MIN_ROLLOUTS: Int = 36
         private const val ENDGAME_EXACT_CARDS: Int = 6
         private const val TOP_CANDIDATES_COUNT: Int = 3

@@ -13,7 +13,7 @@ enum class PlayDirection(val code: String) {
     /** Advances [current] seat index by [steps] in this play direction for [playerCount] seats. */
     fun advance(current: Int, playerCount: Int, steps: Int = 1): Int {
         val delta = if (this == CLOCKWISE) steps else -steps
-        return Math.floorMod(current + delta, playerCount)
+        return (current + delta).mod(playerCount)
     }
 }
 

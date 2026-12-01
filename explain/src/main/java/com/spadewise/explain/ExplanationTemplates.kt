@@ -1,7 +1,8 @@
 package com.spadewise.explain
 
 import com.spadewise.tutor.BotPolicy
-import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /**
  * Supported localization bundles for tutor explanations, UI strings, and glossary content.
@@ -161,14 +162,28 @@ object TemplateCatalog {
     }
 
     /** Formats a numeric value with two decimal places in a locale-stable way. */
-    fun fmt2(value: Double): String = String.format(Locale.US, "%.2f", value)
+    fun fmt2(value: Double): String {
+        val scaled = (value * 100.0).roundToLong()
+        val sign = if (scaled < 0L) "-" else ""
+        val absVal = abs(scaled)
+        val whole = absVal / 100L
+        val frac = (absVal % 100L).toString().padStart(2, '0')
+        return "$sign$whole.$frac"
+    }
 
     /** Formats a numeric value with one decimal place for friendlier plain-language summaries. */
-    fun fmt1(value: Double): String = String.format(Locale.US, "%.1f", value)
+    fun fmt1(value: Double): String {
+        val scaled = (value * 10.0).roundToLong()
+        val sign = if (scaled < 0L) "-" else ""
+        val absVal = abs(scaled)
+        val whole = absVal / 10L
+        val frac = absVal % 10L
+        return "$sign$whole.$frac"
+    }
 
     /** Formats a signed numeric value (`+0.35`, `-0.20`, `0.00`). */
     fun fmtSigned(value: Double): String = if (value > 0.0) "+${fmt2(value)}" else fmt2(value)
 
     /** Formats a probability `0..1` as an integer percentage `0..100`. */
-    fun fmtPct(prob: Double): String = String.format(Locale.US, "%.0f", (prob.coerceIn(0.0, 1.0) * 100.0))
+    fun fmtPct(prob: Double): String = (prob.coerceIn(0.0, 1.0) * 100.0).roundToLong().toString()
 }

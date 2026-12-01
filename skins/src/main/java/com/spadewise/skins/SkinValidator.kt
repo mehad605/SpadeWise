@@ -72,7 +72,7 @@ object SkinValidator {
             val ratio = contrastRatio(fg, bg)
             if (required >= WCAG_AA_TEXT_MIN && ratio < minContrast) minContrast = ratio
             if (ratio < required) {
-                errors += "[${skin.id}] $label contrast ${"%.2f".format(ratio)} < $required"
+                errors += "[${skin.id}] $label contrast ${kotlin.math.round(ratio * 100.0) / 100.0} < $required"
             }
         }
 
@@ -113,7 +113,7 @@ object SkinValidator {
                 if (de < minDeltaE) minDeltaE = de
                 if (de < MIN_FOUR_COLOR_DELTA_E) {
                     errors += "[${skin.id}] 4-colour ${fourColors[i].first}/${fourColors[j].first} " +
-                        "ΔE=${"%.1f".format(de)} < $MIN_FOUR_COLOR_DELTA_E"
+                        "ΔE=${kotlin.math.round(de * 10.0) / 10.0} < $MIN_FOUR_COLOR_DELTA_E"
                 }
             }
         }

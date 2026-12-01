@@ -66,7 +66,7 @@ internal object TutorAnalytics {
             val oppBeating = FastPlayout.beatingMask(oppLegal, winCardId)
             if (oppBeating != 0L) {
                 viewerWinning = false
-                winCardId = java.lang.Long.numberOfTrailingZeros(oppBeating)
+                winCardId = oppBeating.countTrailingZeroBits()
             }
         }
         return viewerWinning

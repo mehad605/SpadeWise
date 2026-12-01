@@ -51,7 +51,7 @@ class BeliefState private constructor(
     val maxRankInSuit: Array<IntArray>,
 ) {
     /** Number of unseen cards remaining in [suit]. */
-    fun unseenCountInSuit(suit: Suit): Int = java.lang.Long.bitCount(unseenMask and suitMask(suit))
+    fun unseenCountInSuit(suit: Suit): Int = (unseenMask and suitMask(suit)).countOneBits()
 
     /** Returns true if [playerIndex] is proven void in [suit] (or holds zero cards). */
     fun isProvenVoid(playerIndex: Int, suit: Suit): Boolean =
@@ -70,7 +70,7 @@ class BeliefState private constructor(
     fun highestUnseenRankInSuit(suit: Suit): Int {
         val masked = unseenMask and suitMask(suit)
         if (masked == 0L) return 0
-        val topBit = 63 - java.lang.Long.numberOfLeadingZeros(masked)
+        val topBit = 63 - masked.countLeadingZeroBits()
         val rankOrdinal = topBit - suit.ordinal * Card.RANKS_PER_SUIT
         return Rank.entries[rankOrdinal].strength
     }
@@ -149,7 +149,7 @@ class BeliefState private constructor(
         private fun maskToCards(mask: Long): List<Card> = buildList {
             var m = mask
             while (m != 0L) {
-                val bit = java.lang.Long.numberOfTrailingZeros(m)
+                val bit = m.countTrailingZeroBits()
                 add(Card.fromId(bit))
                 m = m and (m - 1L)
             }

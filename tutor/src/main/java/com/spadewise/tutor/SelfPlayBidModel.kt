@@ -79,7 +79,7 @@ object SelfPlayBidModel {
 
     private fun fillHandFeatures(f: FloatArray, handMask: Long, playerCount: Int) {
         val spades = (handMask ushr (Suit.SPADES.ordinal * Card.RANKS_PER_SUIT)) and SUIT_MASK
-        val spadeCount = java.lang.Long.bitCount(spades)
+        val spadeCount = spades.countOneBits()
         f[24] = spadeCount / 13f
         f[25] = hasRankBit(spades, Rank.ACE)
         f[26] = hasRankBit(spades, Rank.KING)
@@ -97,7 +97,7 @@ object SelfPlayBidModel {
         for (suit in Suit.entries) {
             if (suit.isTrump) continue
             val bits = (handMask ushr (suit.ordinal * Card.RANKS_PER_SUIT)) and SUIT_MASK
-            val cnt = java.lang.Long.bitCount(bits)
+            val cnt = bits.countOneBits()
             if (cnt == 0) voids++
             if (cnt == 1) singletons++
             if (cnt > longestSide) longestSide = cnt

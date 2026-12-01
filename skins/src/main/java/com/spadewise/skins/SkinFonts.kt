@@ -1,7 +1,6 @@
 package com.spadewise.skins
 
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -10,20 +9,15 @@ import androidx.compose.ui.unit.sp
  * Subsetted SIL OFL font families bundled inside `:skins/src/main/res/font/`.
  */
 object SkinFonts {
-    val CinzelBold: FontFamily = FontFamily(Font(R.font.cinzel_bold, FontWeight.Bold))
-    val CormorantSemiBold: FontFamily = FontFamily(Font(R.font.cormorant_semibold, FontWeight.SemiBold))
-    val PlayfairBold: FontFamily = FontFamily(Font(R.font.playfair_bold, FontWeight.Bold))
-    val SpaceGroteskBold: FontFamily = FontFamily(Font(R.font.space_grotesk_bold, FontWeight.Bold))
-    val SpaceGroteskMedium: FontFamily = FontFamily(Font(R.font.space_grotesk_medium, FontWeight.Medium))
-    val JetBrainsMonoBold: FontFamily = FontFamily(Font(R.font.jetbrains_mono_bold, FontWeight.Bold))
-    val CrimsonProSemiBold: FontFamily = FontFamily(Font(R.font.crimson_pro_semibold, FontWeight.SemiBold))
-    val ChakraPetchBold: FontFamily = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
-    val NotoBengali: FontFamily = FontFamily(
-        Font(R.font.noto_sans_bengali_medium, FontWeight.Normal),
-        Font(R.font.noto_sans_bengali_medium, FontWeight.Medium),
-        Font(R.font.noto_sans_bengali_bold, FontWeight.SemiBold),
-        Font(R.font.noto_sans_bengali_bold, FontWeight.Bold),
-    )
+    val CinzelBold: FontFamily = PlatformSkinFonts.CinzelBold
+    val CormorantSemiBold: FontFamily = PlatformSkinFonts.CormorantSemiBold
+    val PlayfairBold: FontFamily = PlatformSkinFonts.PlayfairBold
+    val SpaceGroteskBold: FontFamily = PlatformSkinFonts.SpaceGroteskBold
+    val SpaceGroteskMedium: FontFamily = PlatformSkinFonts.SpaceGroteskMedium
+    val JetBrainsMonoBold: FontFamily = PlatformSkinFonts.JetBrainsMonoBold
+    val CrimsonProSemiBold: FontFamily = PlatformSkinFonts.CrimsonProSemiBold
+    val ChakraPetchBold: FontFamily = PlatformSkinFonts.ChakraPetchBold
+    val NotoBengali: FontFamily = PlatformSkinFonts.NotoBengali
 
     /**
      * Adapts [base] typography for Bangla script with native Noto Sans Bengali UI glyphs

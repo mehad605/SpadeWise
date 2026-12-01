@@ -5,6 +5,7 @@ import com.spadewise.engine.DeterministicRng
 import com.spadewise.engine.GameEngine
 import com.spadewise.engine.PublicGameView
 import kotlin.math.roundToInt
+import kotlin.time.TimeMark
 
 /** Result of CRN call-conditioned refinement, including calibrated per-call distributions. */
 internal data class RefinedCallResult(val evaluations: List<CallEvaluation>, val distByCall: Map<Int, DoubleArray>)
@@ -28,7 +29,7 @@ internal object PlayEvaluator {
         rawProb: DoubleArray,
         baseEvaluations: List<CallEvaluation>,
         guaranteedMin: Int,
-        deadlineNs: Long,
+        deadline: TimeMark,
         rng: DeterministicRng,
     ): RefinedCallResult {
         val sortedBase = baseEvaluations.sortedByDescending { it.expectedScore }
@@ -54,7 +55,7 @@ internal object PlayEvaluator {
         val distByCall = HashMap<Int, DoubleArray>(topCalls.size)
 
         for (call in topCalls) {
-            if (System.nanoTime() >= deadlineNs) break
+            if (deadline.hasPassedNow()) break
             val hist = DoubleArray(handSize + 1)
             var sumW = 0.0
             for (wIdx in 0 until refineCount) {
@@ -139,7 +140,7 @@ internal object PlayEvaluator {
         guaranteed: GuaranteedTricksProof,
         candidates: List<Card>,
         worlds: List<SampledWorld>,
-        deadlineNs: Long,
+        deadline: TimeMark,
         rng: DeterministicRng,
     ): Pair<List<CardEvaluation>, Map<Card, DoubleArray>> {
         val evals = ArrayList<CardEvaluation>(candidates.size)
@@ -169,7 +170,7 @@ internal object PlayEvaluator {
                 leadSuitOrd = leadSuitOrd,
                 curWinCardId = curWinPlay?.card?.id ?: -1,
                 curWinSeat = curWinPlay?.playerIndex ?: -1,
-                deadlineNs = deadlineNs,
+                deadline = deadline,
             )
             evals += eval
             distByCard[candidate] = dist
@@ -191,7 +192,7 @@ internal object PlayEvaluator {
         leadSuitOrd: Int,
         curWinCardId: Int,
         curWinSeat: Int,
-        deadlineNs: Long,
+        deadline: TimeMark,
     ): Pair<CardEvaluation, DoubleArray> {
         val handSize = view.ruleSet.handSize
         val myCall = targetCalls[view.viewerIndex]
@@ -204,7 +205,7 @@ internal object PlayEvaluator {
 
         val useExactEndgame = view.viewerHand.size <= ENDGAME_SOLVER_MAX_HAND
         for (wIdx in worlds.indices) {
-            if (wIdx >= MIN_WORLDS_PER_MOVE && System.nanoTime() >= deadlineNs) break
+            if (wIdx >= MIN_WORLDS_PER_MOVE && deadline.hasPassedNow()) break
             val world = worlds[wIdx]
             val simTricks = if (useExactEndgame) {
                 EndgameSolver.solveBestResponseTricks(

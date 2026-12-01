@@ -28,7 +28,7 @@ internal object PlayoutPolicies {
         rng: DeterministicRng,
     ): Int {
         if ((legalMask and (legalMask - 1L)) == 0L) {
-            return java.lang.Long.numberOfTrailingZeros(legalMask)
+            return legalMask.countTrailingZeroBits()
         }
         if (policy == BotPolicy.NOISY && rng.nextInt(4) == 0) {
             return pickRandomBit(legalMask, rng)
@@ -73,7 +73,7 @@ internal object PlayoutPolicies {
             } else {
                 mySpades and ((SUIT_MASK shl (highestOther + 1)) and SUIT_MASK)
             }
-            count += java.lang.Long.bitCount(aboveMask)
+            count += aboveMask.countOneBits()
         }
         if (otherSpades == 0L) {
             for (s in 0 until SPADES_SUIT) {
@@ -84,7 +84,7 @@ internal object PlayoutPolicies {
                 val highestOther = if (otherSuit == 0L) -1 else highestRankIndex(otherSuit)
                 if (highestOther < RANKS_PER_SUIT - 1) {
                     val above = mySuit and ((SUIT_MASK shl (highestOther + 1)) and SUIT_MASK)
-                    count += java.lang.Long.bitCount(above)
+                    count += above.countOneBits()
                 }
             }
         }
@@ -117,7 +117,7 @@ internal object PlayoutPolicies {
         }
         var m = pool
         while (m != 0L) {
-            val id = java.lang.Long.numberOfTrailingZeros(m)
+            val id = m.countTrailingZeroBits()
             val suit = id / RANKS_PER_SUIT
             val rank = id % RANKS_PER_SUIT
             val oppSuit = (othersMask ushr (suit * RANKS_PER_SUIT)) and SUIT_MASK
@@ -143,12 +143,12 @@ internal object PlayoutPolicies {
             val otherSuit = (othersMask ushr shift) and SUIT_MASK
             val topOtherRank = if (otherSuit == 0L) -1 else highestRankIndex(otherSuit)
             if (topMyRank <= topOtherRank) continue
-            val otherCount = java.lang.Long.bitCount(otherSuit)
+            val otherCount = otherSuit.countOneBits()
             if (otherSpades != 0L && otherCount < 4 && policy != BotPolicy.GREEDY) continue
             val score = if (otherSpades == 0L) {
                 100 + otherCount
             } else {
-                otherCount * 10 - java.lang.Long.bitCount(mySuit)
+                otherCount * 10 - mySuit.countOneBits()
             }
             if (score > bestSafety) {
                 bestSafety = score
@@ -164,7 +164,7 @@ internal object PlayoutPolicies {
         val otherSpades = othersMask and SPADES_FULL_MASK
         val topMySpade = highestRankIndex(mySpades ushr SPADES_SHIFT)
         val topOtherSpade = if (otherSpades == 0L) -1 else highestRankIndex(otherSpades ushr SPADES_SHIFT)
-        val shouldDraw = topMySpade > topOtherSpade && (otherSpades != 0L || java.lang.Long.bitCount(mySpades) >= 2)
+        val shouldDraw = topMySpade > topOtherSpade && (otherSpades != 0L || mySpades.countOneBits() >= 2)
         return if (shouldDraw) SPADES_SHIFT + topMySpade else -1
     }
 
@@ -174,9 +174,9 @@ internal object PlayoutPolicies {
         var bestPriority = Int.MAX_VALUE
         for (s in 0 until SPADES_SUIT) {
             val suitBits = (legalMask ushr (s * RANKS_PER_SUIT)) and SUIT_MASK
-            val cnt = java.lang.Long.bitCount(suitBits)
+            val cnt = suitBits.countOneBits()
             if (cnt == 0) continue
-            val lowRank = java.lang.Long.numberOfTrailingZeros(suitBits)
+            val lowRank = suitBits.countTrailingZeroBits()
             if (cnt == 1 && lowRank >= 9) continue
             val hasGuardedKing = cnt == 2 && (suitBits and (1L shl 11)) != 0L
             val hasGuardedQueen = cnt == 2 && (suitBits and (1L shl 10)) != 0L
@@ -196,7 +196,7 @@ internal object PlayoutPolicies {
         }
         if (bestSuit < 0) return -1
         val suitBits = (legalMask ushr (bestSuit * RANKS_PER_SUIT)) and SUIT_MASK
-        return bestSuit * RANKS_PER_SUIT + java.lang.Long.numberOfTrailingZeros(suitBits)
+        return bestSuit * RANKS_PER_SUIT + suitBits.countTrailingZeroBits()
     }
 
     @Suppress("LongParameterList")
@@ -241,7 +241,7 @@ internal object PlayoutPolicies {
             if (policy == BotPolicy.GREEDY) {
                 SPADES_SHIFT + highestRankIndex(beatingSpades ushr SPADES_SHIFT)
             } else {
-                SPADES_SHIFT + java.lang.Long.numberOfTrailingZeros(beatingSpades ushr SPADES_SHIFT)
+                SPADES_SHIFT + (beatingSpades ushr SPADES_SHIFT).countTrailingZeroBits()
             }
         } else {
             lowestRankCard(beating, preferNonTrump = true)
@@ -256,11 +256,11 @@ internal object PlayoutPolicies {
         var bestScore = Int.MAX_VALUE
         var m = pool
         while (m != 0L) {
-            val id = java.lang.Long.numberOfTrailingZeros(m)
+            val id = m.countTrailingZeroBits()
             val suit = id / RANKS_PER_SUIT
             val rank = id % RANKS_PER_SUIT
             val suitBits = (handMask ushr (suit * RANKS_PER_SUIT)) and SUIT_MASK
-            val suitLen = java.lang.Long.bitCount(suitBits)
+            val suitLen = suitBits.countOneBits()
             val isSide = suit != SPADES_SUIT
             val guardPenalty = when {
                 isSide && suitLen == 2 && rank < 11 && (suitBits and (1L shl 11)) != 0L -> 32
@@ -289,7 +289,7 @@ internal object PlayoutPolicies {
         var bestRank = 99
         var m = pool
         while (m != 0L) {
-            val id = java.lang.Long.numberOfTrailingZeros(m)
+            val id = m.countTrailingZeroBits()
             val rank = id % RANKS_PER_SUIT
             if (rank < bestRank) {
                 bestRank = rank
@@ -310,7 +310,7 @@ internal object PlayoutPolicies {
         var bestRank = -1
         var m = pool
         while (m != 0L) {
-            val id = java.lang.Long.numberOfTrailingZeros(m)
+            val id = m.countTrailingZeroBits()
             val rank = id % RANKS_PER_SUIT
             if (rank > bestRank) {
                 bestRank = rank
@@ -321,16 +321,16 @@ internal object PlayoutPolicies {
         return bestId
     }
 
-    private fun highestRankIndex(suitBits: Long): Int = 63 - java.lang.Long.numberOfLeadingZeros(suitBits)
+    private fun highestRankIndex(suitBits: Long): Int = 63 - suitBits.countLeadingZeroBits()
 
     private fun pickRandomBit(mask: Long, rng: DeterministicRng): Int {
-        val count = java.lang.Long.bitCount(mask)
+        val count = mask.countOneBits()
         var skip = rng.nextInt(count)
         var m = mask
         while (skip > 0) {
             m = m and (m - 1L)
             skip--
         }
-        return java.lang.Long.numberOfTrailingZeros(m)
+        return m.countTrailingZeroBits()
     }
 }

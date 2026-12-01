@@ -113,6 +113,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared-ui"))
     implementation(project(":engine"))
     implementation(project(":tutor"))
     implementation(project(":explain"))

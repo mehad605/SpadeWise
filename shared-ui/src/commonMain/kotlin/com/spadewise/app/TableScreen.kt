@@ -1,11 +1,5 @@
 package com.spadewise.app
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,9 +59,9 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 TableTopBar(state = state, gs = gs, str = str, userSeat = userSeat, onIntent = onIntent)
-                OpponentSeatsStrip(gs = gs, userSeat = userSeat, names = names, state = state, str = str)
-                TrickArenaSection(
+                SpatialTableArena(
                     gs = gs,
+                    userSeat = userSeat,
                     names = names,
                     state = state,
                     str = str,
@@ -156,82 +149,6 @@ private fun TableTopBar(
                 onClick = { onIntent(AppIntent.SetLocale(nextLocale)) },
                 tag = "btn_table_lang_toggle",
             )
-        }
-    }
-}
-
-@Composable
-private fun TrickArenaSection(
-    gs: GameState,
-    names: List<String>,
-    state: AppUiState,
-    str: UiStrings,
-    modifier: Modifier = Modifier,
-) {
-    val skin = LocalSkinTokens.current
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(skin.spacing.sm),
-        ) {
-            val trickPlays = gs.currentTrick.plays
-            if (trickPlays.isEmpty()) {
-                val turnName = names.getOrElse(gs.currentPlayerIndex) { str.seatPrefix }
-                val phasePrompt = str.digits(
-                    when (gs.phase) {
-                        GamePhase.BIDDING ->
-                            "$turnName ${str.toCallPrompt} (${gs.ruleSet.minCall}–${gs.ruleSet.maxCall})"
-                        GamePhase.PLAYING -> "$turnName ${str.leadsTrickPrompt} ${gs.currentTrick.trickNumber}"
-                        GamePhase.ROUND_OVER -> "${str.roundCompletePrompt} (${str.roundLabel} ${gs.roundNumber})"
-                        GamePhase.MATCH_OVER -> str.matchCompletePrompt
-                    },
-                )
-                AnimatedContent(
-                    targetState = phasePrompt,
-                    transitionSpec = {
-                        val dur = if (state.reduceMotion) 0 else 180
-                        fadeIn(tween(dur)) togetherWith fadeOut(tween(dur))
-                    },
-                    label = "arena_prompt",
-                ) { prompt ->
-                    BasicText(
-                        text = prompt,
-                        style = skin.typography.sectionTitle.copy(color = skin.colors.textPrimary),
-                        modifier = Modifier.testTag("arena_status_prompt"),
-                    )
-                }
-            } else {
-                val winningSeat = GameEngine.determineTrickWinner(trickPlays).playerIndex
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    trickPlays.forEach { play ->
-                        key(play.card.id) {
-                            AnimatedTrickCard(
-                                play = play,
-                                playerName = names.getOrElse(play.playerIndex) { "S${play.playerIndex + 1}" },
-                                isWinning = play.playerIndex == winningSeat,
-                                state = state,
-                            )
-                        }
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = gs.phase == GamePhase.BIDDING && state.lastCallStampText != null,
-                enter = fadeIn(tween(if (state.reduceMotion) 0 else 180)),
-                exit = fadeOut(tween(if (state.reduceMotion) 0 else 120)),
-            ) {
-                state.lastCallStampText?.let { stamp ->
-                    SpadePillBadge(
-                        text = stamp,
-                        containerColor = skin.colors.surfaceRaised,
-                        contentColor = skin.colors.accentPrimary,
-                    )
-                }
-            }
         }
     }
 }

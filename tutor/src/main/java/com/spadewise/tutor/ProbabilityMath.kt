@@ -104,10 +104,10 @@ object ProbabilityMath {
      */
     fun computeSuitOdds(belief: BeliefState, suit: Suit, worlds: List<SampledWorld> = emptyList()): SuitOdds {
         val suitBitMask = BeliefState.suitMask(suit)
-        val heldCount = java.lang.Long.bitCount(belief.viewerHandMask and suitBitMask)
-        val playedCount = java.lang.Long.bitCount(belief.playedMask and suitBitMask)
-        val removedKnownCount = java.lang.Long.bitCount(belief.exposedRemovedMask and suitBitMask)
-        val unseenRemainingCount = java.lang.Long.bitCount(belief.unseenMask and suitBitMask)
+        val heldCount = (belief.viewerHandMask and suitBitMask).countOneBits()
+        val playedCount = (belief.playedMask and suitBitMask).countOneBits()
+        val removedKnownCount = (belief.exposedRemovedMask and suitBitMask).countOneBits()
+        val unseenRemainingCount = (belief.unseenMask and suitBitMask).countOneBits()
 
         val scan = scanOpponentSuitState(belief, suit)
         val (probVoid, probTrump) = resolveVoidAndTrumpProbabilities(

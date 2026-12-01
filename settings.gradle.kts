@@ -13,7 +13,7 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
     repositories {
         google()
         mavenCentral()
@@ -28,5 +28,7 @@ include(
     ":explain",
     ":skins",
     ":cards",
+    ":shared-ui",
     ":app",
+    ":web",
 )

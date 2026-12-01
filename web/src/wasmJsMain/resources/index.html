@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0F261D">
+    <meta name="description" content="SpadeWise — Offline Call Bridge Tutor powered by Kotlin & Compose Multiplatform">
+    <title>SpadeWise — Call Bridge Tutor</title>
+    <style>
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 42%, #183E2F 0%, #0D221A 68%, #07140F 100%);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #F4EFE6;
+        }
+        #loading-splash {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            z-index: 10;
+        }
+        .spade-badge {
+            font-size: 44px;
+            line-height: 1;
+            color: #E5B95C;
+            filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.45));
+            animation: pulse 1.6s ease-in-out infinite;
+        }
+        .splash-title {
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #F6F0E4;
+        }
+        .splash-sub {
+            font-size: 13px;
+            color: rgba(244, 239, 230, 0.72);
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.92; }
+            50% { transform: scale(1.08); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading-splash">
+        <div class="spade-badge">&#9824;</div>
+        <div class="splash-title">SpadeWise</div>
+        <div class="splash-sub">Dealing the table…</div>
+    </div>
+    <script type="application/javascript" src="spadewise-web.js"></script>
+</body>
+</html>

@@ -10,6 +10,8 @@ object SkinRegistry {
     /** Ordered list of all registered skins (minimum 8 required). */
     val allSkins: List<SkinDefinition> = listOf(
         SkinCatalog.ClassicGoldFoil,
+        SkinCatalog.GrandSalonFelt,
+        SkinCatalog.LamplightNightTable,
         SkinCatalog.MatteNoirBlue,
         SkinCatalog.BlackGoldMinimal,
         SkinCatalog.Halloween,

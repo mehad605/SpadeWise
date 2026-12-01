@@ -139,7 +139,32 @@ class ExplanationLevelsAndMathTest {
 
             // Level 3 checks: zero decimals, round fractions <= 5pp error, Safe/Risky/Avoid, best move intact
             verifyTableMathConstraints("Hand #${scenario.index}", insight, tableMath)
+
+            val allLevelText = listOf(
+                quick.headline,
+                qText,
+                explainNew.headline,
+                eText,
+                explainNew.steps.joinToString(" ") { it.formula },
+                explainNew.actionLine,
+                tableMath.headline,
+                tText,
+                tableMath.rulesOfThumbApplied.joinToString(" "),
+                tableMath.playAssessments.joinToString(" ") { it.reason },
+            ).joinToString(" ")
+            val redundantSuitCards = listOf("Spades cards", "Hearts cards", "Diamonds cards", "Clubs cards")
+            for (badPhrase in redundantSuitCards) {
+                assertFalse(
+                    "Hand #${scenario.index} must not contain '$badPhrase'",
+                    allLevelText.contains(badPhrase, ignoreCase = true),
+                )
+            }
+
             if (scenario.index == 4) {
+                assertTrue(
+                    "Hand #4 Level 1 must explain trump Spade inline: '$qText'",
+                    qText.contains("trump Spade"),
+                )
                 val threeSpades = tableMath.playAssessments.first { it.card == Card.parse("3S") }
                 assertEquals(RiskLabel.RISKY, threeSpades.label)
                 assertTrue(threeSpades.reason.contains("Lower trump backup"))

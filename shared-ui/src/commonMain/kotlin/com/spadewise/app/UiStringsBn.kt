@@ -145,4 +145,8 @@ internal val UI_STRINGS_BN = UiStrings(
     exposeRemovedSub = "বাটোয়ারা শেষে বাকি কার্ড টেবিলের পাশে দেখাবে।",
     deckActionsTitle = "মাঝ-রাউন্ড তাস",
     conflictsHeading = "নিয়মের বিরোধ সমাধান",
+    quizSidePanelHiddenHint =
+    "কুইজ অনুশীলন চালু আছে — আগে নিজের কল বা কার্ড বেছে নিন। আপনার চালের পরপরই কোচ তুলনা দেখাবে।",
+    hideCoachBtn = "কোচ লুকান",
+    showCoachBtn = "কোচ দেখান",
 )

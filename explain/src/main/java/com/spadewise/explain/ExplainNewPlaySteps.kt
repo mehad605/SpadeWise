@@ -76,7 +76,7 @@ internal object ExplainNewPlaySteps {
             MathStep(
                 stepNumber = 4,
                 title = "Write count as a fraction",
-                body = "Unseen ${focusSuit.suit.displayName} cards make up ${focusSuit.unseenRemainingCount} " +
+                body = "Unseen ${focusSuit.suit.displayName} make up ${focusSuit.unseenRemainingCount} " +
                     "out of $unseenTotal (${focusSuit.unseenRemainingCount}/$unseenTotal) hidden cards. " +
                     "$cardStr wins this trick in $winPct out of 100 ($winPct/100) valid deals.",
                 formula = "Suit share = ${focusSuit.unseenRemainingCount}/$unseenTotal · Win = $winPct/100",

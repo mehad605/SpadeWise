@@ -24,10 +24,7 @@ object SkinFonts {
      * and generous line-heights for Bangla vowel matras & conjuncts, while preserving bespoke
      * deck fonts on playing-card corner indices.
      */
-    fun bengaliTypography(
-        base: SkinTypography,
-        bengaliFamily: FontFamily = NotoBengali,
-    ): SkinTypography = base.copy(
+    fun bengaliTypography(base: SkinTypography, bengaliFamily: FontFamily = NotoBengali): SkinTypography = base.copy(
         displayFamily = bengaliFamily,
         bodyFamily = bengaliFamily,
         displayTitle = base.displayTitle.copy(

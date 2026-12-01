@@ -13,7 +13,7 @@ class SkinValidationTest {
 
     @Test
     fun `all registered skins pass WCAG AA contrast, 4-colour separation, allowlist, and uniqueness`() {
-        assertTrue("Expected at least 8 skins", SkinRegistry.allSkins.size >= 8)
+        assertTrue("Expected at least 10 skins", SkinRegistry.allSkins.size >= 10)
         val errors = SkinValidator.validateCatalog(SkinRegistry.allSkins)
         assertEquals("Skin catalog validation errors:\n${errors.joinToString("\n")}", emptyList<String>(), errors)
 
@@ -70,5 +70,16 @@ class SkinValidationTest {
             assertEquals(skin, SkinRegistry.findById(skin.id))
         }
         assertEquals(SkinRegistry.defaultSkin, SkinRegistry.findById("nonexistent_skin"))
+    }
+
+    @Test
+    fun `salon and lamplight skins are registered with expected placement and pass validation`() {
+        val salon = SkinRegistry.allSkins.firstOrNull { it.id == "grand_salon_felt" }
+        val lamplight = SkinRegistry.allSkins.firstOrNull { it.id == "lamplight_night_table" }
+        assertTrue("grand_salon_felt must be registered", salon != null)
+        assertTrue("lamplight_night_table must be registered", lamplight != null)
+        assertEquals(CoachPanelPlacement.RIGHT_LEDGER, salon!!.coachPanelPlacement)
+        assertEquals(CoachPanelPlacement.LEFT_SIDECAR, lamplight!!.coachPanelPlacement)
+        assertEquals(emptyList<String>(), SkinValidator.validateCatalog(SkinRegistry.allSkins))
     }
 }

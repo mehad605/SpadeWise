@@ -4,10 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +40,7 @@ import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
 import com.spadewise.engine.RuleChangeTiming
 import com.spadewise.explain.ExplanationLocale
+import com.spadewise.skins.CoachPanelPlacement
 import com.spadewise.skins.LocalSkinTokens
 
 /**
@@ -49,50 +55,145 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
     val userSeat = state.userSeatIndex.coerceIn(0, gs.ruleSet.playerCount - 1)
     val names = state.playerNames.take(gs.ruleSet.playerCount)
     val sharedShimmer = MaterialShimmer.rememberShimmerPhaseState(skin = skin, reduceMotion = state.reduceMotion)
-    val hasBlockingOverlay = state.showScoreboard ||
-        state.showTableMenu ||
-        state.tutorDrawerExpanded ||
-        state.showCheatCard ||
-        state.showMidGameRulesEditor ||
-        state.pendingDeckAction != null ||
-        state.isDealingAnimationActive
+    var wideCoachOpen by rememberSaveable { mutableStateOf(true) }
 
     CompositionLocalProvider(LocalSharedShimmerPhase provides sharedShimmer) {
-        Box(modifier = modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val isWideLayout = maxWidth >= skin.sizes.wideLayoutBreakpoint
+            val hasBlockingOverlay = state.showScoreboard ||
+                state.showTableMenu ||
+                (!isWideLayout && state.tutorDrawerExpanded) ||
+                state.showCheatCard ||
+                state.showMidGameRulesEditor ||
+                state.pendingDeckAction != null ||
+                state.isDealingAnimationActive
+            val focusModifier = if (hasBlockingOverlay) {
+                Modifier
+                    .focusProperties { canFocus = false }
+                    .clearAndSetSemantics {}
+            } else {
+                Modifier
+            }
+            val contentModifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm)
+                .then(focusModifier)
+
             ProceduralTableSurface(modifier = Modifier.fillMaxSize(), skin = skin)
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm)
-                    .then(
-                        if (hasBlockingOverlay) {
-                            Modifier
-                                .focusProperties { canFocus = false }
-                                .clearAndSetSemantics {}
-                        } else {
-                            Modifier
-                        },
-                    ),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                TableTopBar(state = state, gs = gs, str = str, userSeat = userSeat, onIntent = onIntent)
-                RuleStatusBanners(state = state, gs = gs, str = str, onIntent = onIntent)
-                SpatialTableArena(
+            if (isWideLayout) {
+                val leftSide = skin.coachPanelPlacement == CoachPanelPlacement.LEFT_SIDECAR
+                Row(
+                    modifier = contentModifier,
+                    horizontalArrangement = Arrangement.spacedBy(skin.spacing.md),
+                ) {
+                    if (leftSide && wideCoachOpen) {
+                        WideCoachSidePanel(
+                            state = state,
+                            str = str,
+                            onIntent = onIntent,
+                            onCollapse = { wideCoachOpen = false },
+                        )
+                    }
+                    TablePrimaryColumn(
+                        state = state,
+                        gs = gs,
+                        userSeat = userSeat,
+                        names = names,
+                        str = str,
+                        isWideLayout = true,
+                        wideCoachOpen = wideCoachOpen,
+                        onToggleCoach = { wideCoachOpen = !wideCoachOpen },
+                        onOpenCoach = { wideCoachOpen = true },
+                        onIntent = onIntent,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                    if (!leftSide && wideCoachOpen) {
+                        WideCoachSidePanel(
+                            state = state,
+                            str = str,
+                            onIntent = onIntent,
+                            onCollapse = { wideCoachOpen = false },
+                        )
+                    }
+                }
+            } else {
+                TablePrimaryColumn(
+                    state = state,
                     gs = gs,
                     userSeat = userSeat,
                     names = names,
-                    state = state,
                     str = str,
-                    modifier = Modifier.weight(1f),
+                    isWideLayout = false,
+                    wideCoachOpen = wideCoachOpen,
+                    onToggleCoach = { onIntent(AppIntent.ToggleTutorDrawer) },
+                    onOpenCoach = { onIntent(AppIntent.ToggleTutorDrawer) },
+                    onIntent = onIntent,
+                    modifier = contentModifier,
                 )
-                ContextualActionStrip(state = state, gs = gs, userSeat = userSeat, str = str, onIntent = onIntent)
-                PlayerHandSection(state = state, gs = gs, userSeat = userSeat, str = str, onIntent = onIntent)
             }
 
-            TableOverlaysHost(state = state, gs = gs, names = names, str = str, onIntent = onIntent)
+            TableOverlaysHost(
+                state = state,
+                gs = gs,
+                names = names,
+                str = str,
+                onIntent = onIntent,
+                showModalTutorDrawer = !isWideLayout && state.tutorDrawerExpanded,
+            )
         }
+    }
+}
+
+@Composable
+private fun TablePrimaryColumn(
+    state: AppUiState,
+    gs: GameState,
+    userSeat: Int,
+    names: List<String>,
+    str: UiStrings,
+    isWideLayout: Boolean,
+    wideCoachOpen: Boolean,
+    onToggleCoach: () -> Unit,
+    onOpenCoach: () -> Unit,
+    onIntent: (AppIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        TableTopBar(
+            state = state,
+            gs = gs,
+            str = str,
+            userSeat = userSeat,
+            isWideLayout = isWideLayout,
+            wideCoachOpen = wideCoachOpen,
+            onToggleCoach = onToggleCoach,
+            onIntent = onIntent,
+        )
+        RuleStatusBanners(state = state, gs = gs, str = str, onIntent = onIntent)
+        SpatialTableArena(
+            gs = gs,
+            userSeat = userSeat,
+            names = names,
+            state = state,
+            str = str,
+            modifier = Modifier.weight(1f),
+        )
+        ContextualActionStrip(state = state, gs = gs, userSeat = userSeat, str = str, onIntent = onIntent)
+        PlayerHandSection(
+            state = state,
+            gs = gs,
+            userSeat = userSeat,
+            str = str,
+            onOpenCoach = onOpenCoach,
+            onIntent = onIntent,
+        )
     }
 }
 
@@ -164,12 +265,20 @@ private fun TableTopBar(
     gs: GameState,
     str: UiStrings,
     userSeat: Int,
+    isWideLayout: Boolean,
+    wideCoachOpen: Boolean,
+    onToggleCoach: () -> Unit,
     onIntent: (AppIntent) -> Unit,
 ) {
     val skin = LocalSkinTokens.current
     val myMode = state.seatModes.getOrElse(userSeat) { SeatControlMode.HUMAN }
     val nextMode = SeatControlMode.entries[(myMode.ordinal + 1) % SeatControlMode.entries.size]
     val nextLocale = if (state.locale == ExplanationLocale.BN) ExplanationLocale.EN else ExplanationLocale.BN
+    val coachBtnText = when {
+        !isWideLayout -> str.whyBtn
+        wideCoachOpen -> str.hideCoachBtn
+        else -> str.showCoachBtn
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
         Row(
@@ -193,8 +302,8 @@ private fun TableTopBar(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
                 SpadePrimaryButton(
-                    text = str.whyBtn,
-                    onClick = { onIntent(AppIntent.ToggleTutorDrawer) },
+                    text = coachBtnText,
+                    onClick = onToggleCoach,
                     reduceMotion = state.reduceMotion,
                     tag = "btn_why_tutor",
                 )
@@ -241,6 +350,7 @@ private fun PlayerHandSection(
     gs: GameState,
     userSeat: Int,
     str: UiStrings,
+    onOpenCoach: () -> Unit,
     onIntent: (AppIntent) -> Unit,
 ) {
     val skin = LocalSkinTokens.current
@@ -275,6 +385,14 @@ private fun PlayerHandSection(
             overflow = TextOverflow.Ellipsis,
         )
 
+        TrickCounterRail(
+            won = gs.tricksWon[userSeat],
+            call = gs.calls[userSeat],
+            handSize = gs.ruleSet.handSize,
+            overTolerance = gs.ruleSet.overTolerance,
+            str = str,
+        )
+
         if (showCoachTip) {
             state.activeExplanation?.let { exp ->
                 val tipShape = RoundedCornerShape(skin.radii.chip)
@@ -285,7 +403,7 @@ private fun PlayerHandSection(
                         .clip(tipShape)
                         .background(skin.colors.surfaceRaised)
                         .border(skin.sizes.strokeHairline, skin.colors.borderSubtle, tipShape)
-                        .clickable { onIntent(AppIntent.ToggleTutorDrawer) }
+                        .clickable { onOpenCoach() }
                         .padding(horizontal = skin.spacing.md, vertical = skin.spacing.xs),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,

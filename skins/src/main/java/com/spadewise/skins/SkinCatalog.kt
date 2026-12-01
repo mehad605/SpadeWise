@@ -1,11 +1,17 @@
 package com.spadewise.skins
 
 /**
- * Public facade exposing all 8 built-in physical-deck skins.
+ * Public facade exposing all 10 built-in physical-deck skins.
  */
 object SkinCatalog {
     /** 1. Classic Gold Foil: burnished gold glitter foil & baroque filigree. */
     val ClassicGoldFoil: SkinDefinition get() = CoreDeckSkins.ClassicGoldFoil
+
+    /** 2. Grand Salon Felt: emerald baize table, saddle leather & burnished brass with ivory linen cards. */
+    val GrandSalonFelt: SkinDefinition get() = SalonAndNightSkins.GrandSalonFelt
+
+    /** 3. Lamplight Night Table: oiled walnut table, warm tungsten brass & low-glare cream study deck. */
+    val LamplightNightTable: SkinDefinition get() = SalonAndNightSkins.LamplightNightTable
 
     /** 2. Matte Noir Blue: matte black paper & cool cobalt technical line-art. */
     val MatteNoirBlue: SkinDefinition get() = CoreDeckSkins.MatteNoirBlue

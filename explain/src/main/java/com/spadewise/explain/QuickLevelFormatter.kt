@@ -298,7 +298,7 @@ internal object QuickLevelFormatter {
                 "Your lone $cardStr loses to the Ace now and clears ${card.suit.displayName}."
             leadSuit != null && card.suit.isTrump && !leadSuit.isTrump -> {
                 val winCard = GameEngine.determineTrickWinner(trick).card.shortLabel
-                "You have zero ${leadSuit.displayName}, so $cardStr trumps $winCard."
+                "You have zero ${leadSuit.displayName}, so $cardStr, a trump Spade, beats $winCard."
             }
             insight.recommendedWinProbability < 0.25 -> {
                 val strong = hand.filter { it != card }.maxByOrNull { it.rank.strength }?.shortLabel ?: "top cards"

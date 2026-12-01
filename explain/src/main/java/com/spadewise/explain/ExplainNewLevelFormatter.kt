@@ -319,7 +319,7 @@ internal object ExplainNewLevelFormatter {
             MathStep(
                 stepNumber = 4,
                 title = "Write counts as fractions",
-                body = "Unseen $focusName cards are ${focusSuit.unseenRemainingCount} out of $unseenTotal " +
+                body = "Unseen $focusName are ${focusSuit.unseenRemainingCount} out of $unseenTotal " +
                     "(${focusSuit.unseenRemainingCount}/$unseenTotal). Chance someone has zero $focusName " +
                     "is $voidFracNum out of $voidFracDen ($voidFracNum/$voidFracDen), and chance to win " +
                     "enough tricks for call $rec is $makeFracNum out of $voidFracDen " +

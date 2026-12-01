@@ -44,6 +44,7 @@ internal fun TableOverlaysHost(
     names: List<String>,
     str: UiStrings,
     onIntent: (AppIntent) -> Unit,
+    showModalTutorDrawer: Boolean = state.tutorDrawerExpanded,
 ) {
     val skin = LocalSkinTokens.current
     val animMs = if (state.reduceMotion) 0 else 220
@@ -91,7 +92,7 @@ internal fun TableOverlaysHost(
         }
 
         AnimatedVisibility(
-            visible = state.tutorDrawerExpanded,
+            visible = showModalTutorDrawer,
             enter = fadeIn(tween(animMs)) + slideInVertically(tween(animMs)) { it / 3 },
             exit = fadeOut(tween(animMs / 2)) + slideOutVertically(tween(animMs)) { it / 3 },
         ) {

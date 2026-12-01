@@ -42,6 +42,14 @@ enum class PaletteFamily {
     SLATE_BONE_VERDIGRIS,
     CATHEDRAL_SILVER_OXBLOOD,
     VOID_INDIGO_NEON_MAGENTA,
+    EMERALD_BAIZE_BRASS,
+    WALNUT_TUNGSTEN_PARCHMENT,
+}
+
+/** Side placement of the persistent Coach panel on wide screens. */
+enum class CoachPanelPlacement {
+    RIGHT_LEDGER,
+    LEFT_SIDECAR,
 }
 
 /** Pip geometry dialect for suits (`♠ ♥ ♦ ♣`). */
@@ -247,6 +255,9 @@ data class SkinSizes(
     val iconMd: Dp = 24.dp,
     val dividerThickness: Dp = 1.dp,
     val progressBarHeight: Dp = 6.dp,
+    val wideLayoutBreakpoint: Dp = 840.dp,
+    val coachSidePanelWidth: Dp = 360.dp,
+    val trickRailSlotHeight: Dp = 10.dp,
 )
 
 /**
@@ -273,6 +284,7 @@ data class SkinDefinition(
     val spacing: SkinSpacing = SkinSpacing(),
     val radii: SkinRadii,
     val sizes: SkinSizes = SkinSizes(),
+    val coachPanelPlacement: CoachPanelPlacement = CoachPanelPlacement.RIGHT_LEDGER,
 )
 
 /** CompositionLocal providing the active [SkinDefinition] to `:cards` and `:app`. */

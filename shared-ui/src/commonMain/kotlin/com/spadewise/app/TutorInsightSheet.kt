@@ -110,7 +110,7 @@ fun TutorInsightDrawer(
 }
 
 @Composable
-private fun TutorDrawerScrollBody(
+internal fun TutorDrawerScrollBody(
     explanation: FormattedExplanation?,
     str: UiStrings,
     showDetailedMath: Boolean,

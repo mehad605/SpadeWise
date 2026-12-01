@@ -151,6 +151,10 @@ data class UiStrings(
     val exposeRemovedSub: String = "Display any undealt cards beside the table.",
     val deckActionsTitle: String = "Mid-round deck",
     val conflictsHeading: String = "Resolve rule conflicts",
+    val quizSidePanelHiddenHint: String =
+        "Quiz Mode active — pick your call or card first. Coach reveals its comparison right after your move.",
+    val hideCoachBtn: String = "Hide Coach",
+    val showCoachBtn: String = "Show Coach",
 ) {
     /** Converts ASCII numerals to Bengali numerals (`০-৯`) while keeping card labels like `8♠` / `10♣` intact. */
     fun digits(text: String): String {

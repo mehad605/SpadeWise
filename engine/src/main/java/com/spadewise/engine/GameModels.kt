@@ -120,6 +120,24 @@ sealed interface GameEvent {
             return "MATCH_END winners=$winnerIndices scores=[$totals]"
         }
     }
+
+    /** Emitted when unplayed cards are manually reshuffled mid-round. */
+    data class CardsReshuffled(val roundNumber: Int, val remainingCount: Int) : GameEvent {
+        override fun toLogLine(): String = "RESHUFFLE r=$roundNumber remaining=$remainingCount"
+    }
+
+    /** Emitted when the entire 52-card deck is manually redealt. */
+    data class ManualRedeal(
+        val roundNumber: Int,
+        val leaderIndex: Int,
+        val removedCards: List<Card>,
+        val redealCount: Int,
+    ) : GameEvent {
+        override fun toLogLine(): String {
+            val removed = removedCards.joinToString(",") { it.code }
+            return "MANUAL_REDEAL r=$roundNumber leader=$leaderIndex redeals=$redealCount removed=[$removed]"
+        }
+    }
 }
 
 /**
@@ -142,6 +160,8 @@ data class GameState(
     val cumulativeScores: List<Double>,
     val roundHistory: List<RoundSummary>,
     val events: List<GameEvent>,
+    val pendingNextTrickRules: RuleSet? = null,
+    val pendingNextRoundRules: RuleSet? = null,
 ) {
     /** Seat indices tied for the highest cumulative score once [phase] is [GamePhase.MATCH_OVER]. */
     val winnerIndices: List<Int>

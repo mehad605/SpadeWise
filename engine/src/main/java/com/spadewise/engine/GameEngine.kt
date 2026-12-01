@@ -158,6 +158,113 @@ object GameEngine {
     fun needsRedeal(hands: List<List<Card>>): Boolean = RoundDealer.needsRedeal(hands)
 
     /**
+     * Shuffles all remaining unplayed cards (all players' current hands plus set-aside cards)
+     * and redistributes exact current hand sizes without touching played tricks, bids, scores, or turn.
+     *
+     * When no unplayed hand cards remain ([GamePhase.ROUND_OVER] or [GamePhase.MATCH_OVER]),
+     * delegates to [redealRound].
+     */
+    fun reshuffleRemaining(
+        state: GameState,
+        deckShuffler: (List<Card>) -> List<Card> = { UnbiasedShuffler.shuffle(it) },
+    ): GameState {
+        if (state.phase == GamePhase.ROUND_OVER ||
+            state.phase == GamePhase.MATCH_OVER ||
+            state.hands.all { it.isEmpty() }
+        ) {
+            return redealRound(state, deckShuffler)
+        }
+        val pool = buildList {
+            state.hands.forEach { addAll(it) }
+            addAll(state.removedCards)
+        }
+        val shuffled = deckShuffler(pool)
+        require(shuffled.size == pool.size) { "Shuffler changed card count: ${shuffled.size} != ${pool.size}" }
+        var offset = 0
+        val newHands = state.hands.map { hand ->
+            val count = hand.size
+            val slice = shuffled.subList(offset, offset + count).sorted()
+            offset += count
+            slice
+        }
+        val newRemoved = shuffled.subList(offset, shuffled.size).sorted()
+        val event = GameEvent.CardsReshuffled(
+            roundNumber = state.roundNumber,
+            remainingCount = pool.size,
+        )
+        return state.copy(
+            hands = newHands,
+            removedCards = newRemoved,
+            events = state.events + event,
+        )
+    }
+
+    /**
+     * Collects all 52 cards, shuffles them with [deckShuffler], and deals fresh hands.
+     *
+     * During an active round ([GamePhase.BIDDING] or [GamePhase.PLAYING]), resets round calls,
+     * tricks won, and current trick while preserving match [GameState.cumulativeScores] and
+     * [GameState.roundHistory]. From [GamePhase.ROUND_OVER] deals the next round; from
+     * [GamePhase.MATCH_OVER] begins Round 1 of a fresh match.
+     */
+    fun redealRound(
+        state: GameState,
+        deckShuffler: (List<Card>) -> List<Card> = { UnbiasedShuffler.shuffle(it) },
+        effectiveRules: RuleSet = state.pendingNextRoundRules ?: state.pendingNextTrickRules ?: state.ruleSet,
+    ): GameState {
+        val isMatchRestart = state.phase == GamePhase.MATCH_OVER
+        val isNextRound = state.phase == GamePhase.ROUND_OVER
+        val targetRoundNumber = when {
+            isMatchRestart -> 1
+            isNextRound -> state.roundNumber + 1
+            else -> state.roundNumber
+        }
+        val n = effectiveRules.playerCount
+        val structuralChange = n != state.ruleSet.playerCount ||
+            effectiveRules.startingPlayerIndex != state.ruleSet.startingPlayerIndex
+        val leader = when {
+            isMatchRestart -> effectiveRules.startingPlayerIndex
+            isNextRound && !structuralChange ->
+                effectiveRules.direction.advance(state.roundLeaderIndex, n)
+            structuralChange -> effectiveRules.startingPlayerIndex
+            else -> state.roundLeaderIndex.coerceIn(0, n - 1)
+        }
+        val scores = if (isMatchRestart) {
+            List(n) { 0.0 }
+        } else {
+            resizeScores(state.cumulativeScores, n)
+        }
+        val history = if (isMatchRestart) emptyList() else state.roundHistory
+        val (hands, removed, attempts) = dealWithRedealChecks(effectiveRules, deckShuffler)
+        val event = GameEvent.ManualRedeal(
+            roundNumber = targetRoundNumber,
+            leaderIndex = leader,
+            removedCards = removed,
+            redealCount = attempts,
+        )
+        return GameState(
+            ruleSet = effectiveRules,
+            seed = state.seed,
+            roundNumber = targetRoundNumber,
+            roundLeaderIndex = leader,
+            phase = GamePhase.BIDDING,
+            currentPlayerIndex = leader,
+            hands = hands,
+            removedCards = removed,
+            redealCount = attempts,
+            calls = List(n) { null },
+            tricksWon = List(n) { 0 },
+            currentTrick = Trick(trickNumber = 1, leaderIndex = leader),
+            completedTricks = emptyList(),
+            cumulativeScores = scores,
+            roundHistory = history,
+            events = state.events + event,
+            pendingNextTrickRules = null,
+            pendingNextRoundRules = null,
+        )
+    }
+
+    /**
      * Serializes [state] into a canonical, byte-identical ASCII game log suitable for Gate G2 checks.
      */
     fun toCanonicalLog(state: GameState): String = buildString {
@@ -250,17 +357,20 @@ object GameEngine {
 
         val roundFinished = completedTricks.size == state.ruleSet.handSize
         if (!roundFinished) {
+            val promotedRules = state.pendingNextTrickRules ?: state.ruleSet
             val nextTrick = Trick(
                 trickNumber = finishedTrick.trickNumber + 1,
                 leaderIndex = winningPlay.playerIndex,
             )
             return state.copy(
+                ruleSet = promotedRules,
                 currentPlayerIndex = winningPlay.playerIndex,
                 hands = updatedHands,
                 tricksWon = updatedTricksWon,
                 currentTrick = nextTrick,
                 completedTricks = completedTricks,
                 events = state.events + playedEvent + trickEvent,
+                pendingNextTrickRules = null,
             )
         }
 
@@ -314,7 +424,9 @@ object GameEngine {
             eventsWithTrick + roundEvent
         }
 
+        val promotedAfterTrick = state.pendingNextTrickRules ?: state.ruleSet
         return state.copy(
+            ruleSet = promotedAfterTrick,
             phase = if (isMatchOver) GamePhase.MATCH_OVER else GamePhase.ROUND_OVER,
             hands = updatedHands,
             tricksWon = updatedTricksWon,
@@ -323,6 +435,7 @@ object GameEngine {
             cumulativeScores = newTotals,
             roundHistory = state.roundHistory + summary,
             events = finalEvents,
+            pendingNextTrickRules = null,
         )
     }
 
@@ -330,15 +443,52 @@ object GameEngine {
         require(state.phase == GamePhase.ROUND_OVER) {
             "Cannot start next round in phase ${state.phase}"
         }
-        val nextLeader = state.ruleSet.direction.advance(state.roundLeaderIndex, state.ruleSet.playerCount)
+        val nextRules = state.pendingNextRoundRules ?: state.ruleSet
+        val structuralChange = nextRules.playerCount != state.ruleSet.playerCount ||
+            nextRules.startingPlayerIndex != state.ruleSet.startingPlayerIndex
+        val nextLeader = if (structuralChange) {
+            nextRules.startingPlayerIndex
+        } else {
+            nextRules.direction.advance(state.roundLeaderIndex, nextRules.playerCount)
+        }
+        val nextScores = resizeScores(state.cumulativeScores, nextRules.playerCount)
         return RoundDealer.dealRound(
-            ruleSet = state.ruleSet,
+            ruleSet = nextRules,
             seed = state.seed,
             roundNumber = state.roundNumber + 1,
             roundLeaderIndex = nextLeader,
-            cumulativeScores = state.cumulativeScores,
+            cumulativeScores = nextScores,
             roundHistory = state.roundHistory,
             priorEvents = state.events,
         )
     }
+
+    private fun dealWithRedealChecks(
+        ruleSet: RuleSet,
+        deckShuffler: (List<Card>) -> List<Card>,
+    ): Triple<List<List<Card>>, List<Card>, Int> {
+        var attempt = 0
+        var hands: List<List<Card>>
+        var removed: List<Card>
+        while (true) {
+            val shuffled = deckShuffler(Card.FULL_DECK)
+            require(shuffled.size == Card.DECK_SIZE) { "Expected 52 cards from shuffler, got ${shuffled.size}" }
+            val dealtCount = ruleSet.handSize * ruleSet.playerCount
+            hands = List(ruleSet.playerCount) { p ->
+                val start = p * ruleSet.handSize
+                shuffled.subList(start, start + ruleSet.handSize).sorted()
+            }
+            removed = shuffled.subList(dealtCount, Card.DECK_SIZE).sorted()
+            if (!ruleSet.redealEnabled || !needsRedeal(hands) || attempt >= MAX_MANUAL_REDEAL_ATTEMPTS) {
+                break
+            }
+            attempt++
+        }
+        return Triple(hands, removed, attempt)
+    }
+
+    internal fun resizeScores(existing: List<Double>, targetCount: Int): List<Double> =
+        List(targetCount) { idx -> existing.getOrElse(idx) { 0.0 } }
+
+    private const val MAX_MANUAL_REDEAL_ATTEMPTS: Int = 16
 }

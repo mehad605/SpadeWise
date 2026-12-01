@@ -42,7 +42,7 @@ internal fun SeatsConfigurationSection(state: AppUiState, str: UiStrings, onInte
                 horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
             ) {
                 SpadeChoiceChip(
-                    label = str.digits(if (isUserSeat) "${seat + 1} ★" else "${seat + 1}"),
+                    label = str.digits(if (isUserSeat) "${seat + 1} *" else "${seat + 1}"),
                     isSelected = isUserSeat,
                     onClick = { onIntent(AppIntent.SelectUserSeat(seat)) },
                     tag = "select_seat_$seat",
@@ -329,7 +329,7 @@ internal fun RuleSetTogglesSection(state: AppUiState, str: UiStrings, onIntent: 
             Row(horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
                 listOf(
                     ExplanationLocale.EN to "EN",
-                    ExplanationLocale.BN to "বাংলা",
+                    ExplanationLocale.BN to "BN",
                     ExplanationLocale.ES to "ES",
                 ).forEach { (loc, label) ->
                     SpadeChoiceChip(

@@ -69,7 +69,7 @@ fun SpadeLanguageToggle(
             tag = "btn_lang_en",
         )
         LanguageSegment(
-            label = "বাংলা",
+            label = "BN",
             isSelected = locale == ExplanationLocale.BN,
             onClick = { onSelect(ExplanationLocale.BN) },
             tag = "btn_lang_bn",

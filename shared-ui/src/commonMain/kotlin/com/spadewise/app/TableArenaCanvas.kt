@@ -9,7 +9,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,9 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -76,30 +72,10 @@ internal fun SpatialTableArena(
         val heightPx = with(density) { maxHeight.toPx() }
         val minDimPx = minOf(widthPx, heightPx).coerceAtLeast(1f)
 
-        // Subtle felt table oval framing the trick area
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val insetX = size.width * 0.08f
-            val insetY = size.height * 0.10f
-            val ovalSize = Size(
-                width = (size.width - insetX * 2f).coerceAtLeast(1f),
-                height = (size.height - insetY * 2f).coerceAtLeast(1f),
-            )
-            drawOval(
-                color = skin.colors.surfaceInset.copy(alpha = 0.22f),
-                topLeft = Offset(insetX, insetY),
-                size = ovalSize,
-            )
-            drawOval(
-                color = skin.colors.borderSubtle.copy(alpha = 0.45f),
-                topLeft = Offset(insetX, insetY),
-                size = ovalSize,
-                style = Stroke(width = skin.sizes.strokeHairline.toPx()),
-            )
-        }
-
-        // Opponent seats positioned around the table rim
-        val seatRadiusX = widthPx * 0.37f
-        val seatRadiusY = heightPx * 0.39f
+        // Opponent seats positioned compactly around the table rim
+        val seatRadiusX = minOf(widthPx * 0.34f, minDimPx * 0.56f)
+        val seatRadiusY = heightPx * 0.36f
+        val seatChipWidth = skin.sizes.cardWidth * 1.9f
         for (seat in 0 until playerCount) {
             if (seat == userSeat) continue
             val angle = seatAngleRad(seat = seat, userSeat = userSeat, playerCount = playerCount)
@@ -114,7 +90,7 @@ internal fun SpatialTableArena(
                 reduceMotion = state.reduceMotion,
                 modifier = Modifier
                     .offset { IntOffset(ox, oy) }
-                    .widthIn(max = maxWidth * 0.34f),
+                    .widthIn(min = seatChipWidth * 0.72f, max = seatChipWidth),
             )
         }
 
@@ -305,7 +281,7 @@ private fun DirectionalTrickCard(
         )
         val badgeShape = RoundedCornerShape(skin.radii.chip)
         BasicText(
-            text = if (isWinning) "★ $playerName" else playerName,
+            text = if (isWinning) "WIN · $playerName" else playerName,
             style = skin.typography.labelSmall.copy(
                 color = if (isWinning) skin.colors.onAccentPrimary else skin.colors.textPrimary,
             ),

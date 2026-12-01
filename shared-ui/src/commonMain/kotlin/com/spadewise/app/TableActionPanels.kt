@@ -239,7 +239,7 @@ private fun BiddingActionStrip(
     ) {
         BasicText(
             text = if (recCall != null) {
-                str.digits("${str.chooseCallPrompt} (${str.tutorSuggestsPrefix}: $recCall ★)")
+                str.digits("${str.chooseCallPrompt} (${str.tutorSuggestsPrefix}: $recCall)")
             } else {
                 str.chooseCallPrompt
             },
@@ -248,7 +248,7 @@ private fun BiddingActionStrip(
         SpadeScrollableChipRow {
             for (c in GameEngine.legalCalls(gs)) {
                 SpadeChoiceChip(
-                    label = str.digits(if (c == recCall) "$c ★" else c.toString()),
+                    label = str.digits(if (c == recCall) "$c *" else c.toString()),
                     isSelected = c == recCall,
                     onClick = { onIntent(AppIntent.SubmitCall(c)) },
                     tag = "bid_call_$c",

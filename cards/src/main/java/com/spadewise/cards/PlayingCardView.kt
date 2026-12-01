@@ -139,7 +139,7 @@ fun PlayingCardView(
             val ink = SuitPipRenderer.suitColor(skin, card.suit, fourColorDeck)
             CornerIndexBadge(
                 rankLabel = card.rank.label,
-                suitSymbol = card.suit.symbol,
+                suit = card.suit,
                 color = ink,
                 skin = skin,
                 modifier = Modifier
@@ -148,7 +148,7 @@ fun PlayingCardView(
             )
             CornerIndexBadge(
                 rankLabel = card.rank.label,
-                suitSymbol = card.suit.symbol,
+                suit = card.suit,
                 color = ink,
                 skin = skin,
                 modifier = Modifier
@@ -297,7 +297,7 @@ private fun CardShimmerOverlayLayer(
 @Composable
 private fun CornerIndexBadge(
     rankLabel: String,
-    suitSymbol: String,
+    suit: com.spadewise.engine.Suit,
     color: Color,
     skin: SkinDefinition,
     modifier: Modifier = Modifier,
@@ -311,11 +311,19 @@ private fun CornerIndexBadge(
             style = skin.typography.cardIndexRank.copy(color = color),
             maxLines = 1,
         )
-        BasicText(
-            text = suitSymbol,
-            style = skin.typography.cardIndexSuit.copy(color = color),
-            maxLines = 1,
-        )
+        androidx.compose.foundation.Canvas(
+            modifier = Modifier.size(skin.sizes.cardWidth * 0.16f),
+        ) {
+            with(SuitPipRenderer) {
+                drawSuitPip(
+                    suit = suit,
+                    center = center,
+                    radius = size.minDimension * 0.48f,
+                    color = color,
+                    style = skin.suitGlyphStyle,
+                )
+            }
+        }
     }
 }
 

@@ -117,7 +117,7 @@ private fun TableTopBar(
                     tag = "btn_why_tutor",
                 )
                 SpadeSecondaryButton(
-                    text = "⋯",
+                    text = "Menu",
                     onClick = { onIntent(AppIntent.ToggleTableMenu) },
                     highlighted = state.showTableMenu,
                     tag = "btn_table_menu",
@@ -145,7 +145,7 @@ private fun TableTopBar(
                 )
             }
             SpadeSecondaryButton(
-                text = if (state.locale == ExplanationLocale.BN) "EN" else "বাংলা",
+                text = if (state.locale == ExplanationLocale.BN) "EN" else "BN",
                 onClick = { onIntent(AppIntent.SetLocale(nextLocale)) },
                 tag = "btn_table_lang_toggle",
             )
@@ -231,7 +231,7 @@ private fun PlayerHandSection(
                 .testTag("player_hand_row")
                 .fillMaxWidth()
                 .padding(top = skin.spacing.sm, bottom = skin.spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs, Alignment.CenterHorizontally),
         ) {
             items(items = myHand, key = { it.id }) { card ->
                 val playable = card in legalMoves

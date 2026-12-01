@@ -3,6 +3,8 @@ package com.spadewise.tutor
 import com.spadewise.engine.Card
 import com.spadewise.engine.GameAction
 import com.spadewise.engine.GamePhase
+import com.spadewise.engine.PlayedCard
+import com.spadewise.engine.RuleSet
 import com.spadewise.engine.Suit
 
 /**
@@ -105,6 +107,13 @@ sealed interface TutorInsight {
 
     /** Wall-clock compute time in milliseconds for G8 telemetry. */
     val decisionTimeMs: Long
+
+    /** Visible viewer hand, active trick plays, played cards, legal moves, and active rules. */
+    val viewerHand: List<Card>
+    val currentTrickPlays: List<PlayedCard>
+    val playedCards: List<Card>
+    val legalCards: List<Card>
+    val activeRuleSet: RuleSet
 }
 
 /**
@@ -126,6 +135,11 @@ data class CallInsight(
     override val cardsUnseenCount: Int,
     override val removedCardsCount: Int,
     override val decisionTimeMs: Long,
+    override val viewerHand: List<Card> = emptyList(),
+    override val currentTrickPlays: List<PlayedCard> = emptyList(),
+    override val playedCards: List<Card> = emptyList(),
+    override val legalCards: List<Card> = emptyList(),
+    override val activeRuleSet: RuleSet = RuleSet(),
 ) : TutorInsight {
     /** Chosen call alongside its immediate neighbours (`c-1`, `c`, `c+1`) for concise display. */
     val neighboringCalls: List<CallEvaluation>
@@ -174,6 +188,11 @@ data class PlayInsight(
     override val cardsUnseenCount: Int,
     override val removedCardsCount: Int,
     override val decisionTimeMs: Long,
+    override val viewerHand: List<Card> = emptyList(),
+    override val currentTrickPlays: List<PlayedCard> = emptyList(),
+    override val playedCards: List<Card> = emptyList(),
+    override val legalCards: List<Card> = emptyList(),
+    override val activeRuleSet: RuleSet = RuleSet(),
 ) : TutorInsight {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

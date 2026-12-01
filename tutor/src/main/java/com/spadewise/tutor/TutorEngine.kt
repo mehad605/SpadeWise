@@ -130,6 +130,11 @@ class TutorEngine(
             cardsUnseenCount = belief.unseenCards.size,
             removedCardsCount = view.removedCardCount,
             decisionTimeMs = elapsedMs,
+            viewerHand = view.viewerHand,
+            currentTrickPlays = view.currentTrick.plays,
+            playedCards = view.playedCards,
+            legalCards = emptyList(),
+            activeRuleSet = view.ruleSet,
         )
     }
 
@@ -206,6 +211,11 @@ class TutorEngine(
             cardsUnseenCount = belief.unseenCards.size,
             removedCardsCount = view.removedCardCount,
             decisionTimeMs = elapsedMs,
+            viewerHand = view.viewerHand,
+            currentTrickPlays = view.currentTrick.plays,
+            playedCards = view.playedCards,
+            legalCards = legal,
+            activeRuleSet = view.ruleSet,
         )
     }
 

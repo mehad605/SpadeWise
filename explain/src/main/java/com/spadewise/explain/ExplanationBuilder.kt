@@ -2,6 +2,8 @@ package com.spadewise.explain
 
 import com.spadewise.engine.Card
 import com.spadewise.engine.GameAction
+import com.spadewise.engine.RuleDiffItem
+import com.spadewise.engine.Trick
 import com.spadewise.tutor.CallInsight
 import com.spadewise.tutor.CardEvaluation
 import com.spadewise.tutor.MoveReview
@@ -60,11 +62,23 @@ data class FormattedExplanation(
     val simpleTitle: String = headline,
     val actionBadge: String = "",
     val simpleReason: String = compactSummary,
-)
+    val activeLevel: ExplanationLevel = ExplanationLevel.QUICK,
+    val quickView: LevelExplanation? = null,
+    val explainNewView: LevelExplanation? = null,
+    val tableMathView: LevelExplanation? = null,
+    val mentionedTerms: List<GlossaryTooltipRef> = emptyList(),
+) {
+    /** Returns the [LevelExplanation] matching [level], falling back to [quickView]. */
+    fun viewFor(level: ExplanationLevel = activeLevel): LevelExplanation? = when (level) {
+        ExplanationLevel.QUICK -> quickView
+        ExplanationLevel.EXPLAIN_NEW -> explainNewView
+        ExplanationLevel.TABLE_MATH -> tableMathView
+    } ?: quickView
+}
 
 /**
  * Turns structured [TutorInsight] objects into plain-language, localized, claims-safe text
- * via [TemplateCatalog] in English, Bangla, and Spanish.
+ * across all three user-selectable [ExplanationLevel]s in English, Bangla, and Spanish.
  */
 object ExplanationBuilder {
 
@@ -73,13 +87,51 @@ object ExplanationBuilder {
         insight: TutorInsight,
         playerNames: List<String>,
         locale: ExplanationLocale = ExplanationLocale.EN,
+        level: ExplanationLevel = ExplanationLevel.QUICK,
     ): FormattedExplanation {
         val bundle = TemplateCatalog.forLocale(locale)
         return when (insight) {
-            is CallInsight -> formatCall(insight, playerNames, bundle, locale)
-            is PlayInsight -> formatPlay(insight, playerNames, bundle, locale)
+            is CallInsight -> formatCall(insight, playerNames, bundle, locale, level)
+            is PlayInsight -> formatPlay(insight, playerNames, bundle, locale, level)
         }
     }
+
+    /** Formats a completed [trick] outcome for [level] and [locale]. */
+    fun formatTrickOutcome(
+        trick: Trick,
+        winnerName: String,
+        playerNames: List<String>,
+        level: ExplanationLevel = ExplanationLevel.QUICK,
+        locale: ExplanationLocale = ExplanationLocale.EN,
+    ): LevelExplanation = when (level) {
+        ExplanationLevel.QUICK -> QuickLevelFormatter.formatTrickOutcome(trick, winnerName, locale)
+        ExplanationLevel.EXPLAIN_NEW ->
+            ExplainNewLevelFormatter.formatTrickOutcome(trick, winnerName, playerNames, locale)
+        ExplanationLevel.TABLE_MATH -> TableMathLevelFormatter.formatTrickOutcome(trick, winnerName, locale)
+    }
+
+    /** Formats a mid-game rule-change impact notice for [level] and [locale]. */
+    fun formatRuleChangeImpact(
+        diffs: List<RuleDiffItem>,
+        adviceChanged: Boolean,
+        newAdviceSummary: String?,
+        level: ExplanationLevel = ExplanationLevel.QUICK,
+        locale: ExplanationLocale = ExplanationLocale.EN,
+    ): LevelExplanation = when (level) {
+        ExplanationLevel.QUICK ->
+            QuickLevelFormatter.formatRuleChangeImpact(diffs, adviceChanged, newAdviceSummary, locale)
+        ExplanationLevel.EXPLAIN_NEW ->
+            ExplainNewLevelFormatter.formatRuleChangeImpact(diffs, adviceChanged, newAdviceSummary, locale)
+        ExplanationLevel.TABLE_MATH ->
+            TableMathLevelFormatter.formatRuleChangeImpact(diffs, adviceChanged, newAdviceSummary, locale)
+    }
+
+    /** Returns the canonical 1/52 -> 1/42 worked deck probability example. */
+    fun workedDeckExample(locale: ExplanationLocale = ExplanationLocale.EN): WorkedDeckExampleData =
+        WorkedDeckExample.build(locale)
+
+    /** Returns the 1-page scannable Table Math Cheat Card. */
+    fun cheatCard(locale: ExplanationLocale = ExplanationLocale.EN): CheatCardData = TableCheatCardCatalog.build(locale)
 
     /** Formats a [MoveReview] into a warm, concise post-game coaching sentence. */
     fun formatReview(
@@ -152,6 +204,7 @@ object ExplanationBuilder {
         playerNames: List<String>,
         bundle: TemplateBundle,
         locale: ExplanationLocale,
+        level: ExplanationLevel,
     ): FormattedExplanation {
         val chosenEval = insight.callEvTable.first { it.call == insight.recommendedCall }
         val headline = TemplateCatalog.render(
@@ -199,6 +252,15 @@ object ExplanationBuilder {
             ExplanationLocale.ES -> "Sugerencia: Cantar ${insight.recommendedCall} ($makePct% · ~$exp1 bazas)"
             ExplanationLocale.EN -> "Coach tip: Call ${insight.recommendedCall} ($makePct% safe · ~$exp1 tricks)"
         }
+        val quick = QuickLevelFormatter.formatCall(insight, chosenEval, locale)
+        val explainNew = ExplainNewLevelFormatter.formatCall(insight, chosenEval, locale)
+        val tableMath = TableMathLevelFormatter.formatCall(insight, chosenEval, locale)
+        val quickFullText = (quick.bodyParagraphs + quick.actionLine).joinToString(" ")
+        val activeFullText = when (level) {
+            ExplanationLevel.QUICK -> quickFullText
+            ExplanationLevel.EXPLAIN_NEW -> (explainNew.bodyParagraphs + explainNew.actionLine).joinToString(" ")
+            ExplanationLevel.TABLE_MATH -> (tableMath.bodyParagraphs + tableMath.actionLine).joinToString(" ")
+        }
         return FormattedExplanation(
             headline = headline,
             compactSummary = compact,
@@ -207,7 +269,12 @@ object ExplanationBuilder {
             cardEvRows = emptyList(),
             simpleTitle = simpleTitle,
             actionBadge = badge,
-            simpleReason = SimpleReasonFormatter.simpleCallReason(insight, chosenEval, locale),
+            simpleReason = quickFullText,
+            activeLevel = level,
+            quickView = quick,
+            explainNewView = explainNew,
+            tableMathView = tableMath,
+            mentionedTerms = GlossaryCatalog.findMentionedTerms(activeFullText, locale),
         )
     }
 
@@ -216,6 +283,7 @@ object ExplanationBuilder {
         playerNames: List<String>,
         bundle: TemplateBundle,
         locale: ExplanationLocale,
+        level: ExplanationLevel,
     ): FormattedExplanation {
         val bestEval = insight.topCandidates.first()
         val cardLabel = insight.recommendedCard.shortLabel
@@ -303,6 +371,15 @@ object ExplanationBuilder {
             ExplanationLocale.ES -> "Jugar $cardLabel"
             ExplanationLocale.EN -> "Play $cardLabel"
         }
+        val quick = QuickLevelFormatter.formatPlay(insight, playerNames, locale)
+        val explainNew = ExplainNewLevelFormatter.formatPlay(insight, playerNames, locale)
+        val tableMath = TableMathLevelFormatter.formatPlay(insight, locale)
+        val quickFullText = (quick.bodyParagraphs + quick.actionLine).joinToString(" ")
+        val activeFullText = when (level) {
+            ExplanationLevel.QUICK -> quickFullText
+            ExplanationLevel.EXPLAIN_NEW -> (explainNew.bodyParagraphs + explainNew.actionLine).joinToString(" ")
+            ExplanationLevel.TABLE_MATH -> (tableMath.bodyParagraphs + tableMath.actionLine).joinToString(" ")
+        }
         return FormattedExplanation(
             headline = headline,
             compactSummary = SimpleReasonFormatter.compactPlayTip(insight, cardLabel, winPct, locale),
@@ -311,7 +388,12 @@ object ExplanationBuilder {
             cardEvRows = cardRows,
             simpleTitle = simpleTitle,
             actionBadge = SimpleReasonFormatter.playBadge(insight, winPct, locale),
-            simpleReason = SimpleReasonFormatter.simplePlayReason(insight, cardLabel, winPct, locale),
+            simpleReason = quickFullText,
+            activeLevel = level,
+            quickView = quick,
+            explainNewView = explainNew,
+            tableMathView = tableMath,
+            mentionedTerms = GlossaryCatalog.findMentionedTerms(activeFullText, locale),
         )
     }
 

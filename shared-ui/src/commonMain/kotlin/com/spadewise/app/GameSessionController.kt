@@ -453,11 +453,14 @@ class GameSessionController(
         val nextGs = GameEngine.apply(gs, action)
         val names = current.playerNames.take(nextGs.ruleSet.playerCount)
         val stamp = SessionQuizAndReview.buildCallStamp(action, names, current)
+        val noLeak = current.learningMode == LearningMode.QUIZ && current.quizComparison == null
+        val safeInsight = if (noLeak) null else insight
         val formatted = when {
-            insight == null -> current.activeExplanation
-            insight === current.activeInsight && current.activeExplanation != null -> current.activeExplanation
+            noLeak -> null
+            safeInsight == null -> current.activeExplanation
+            safeInsight === current.activeInsight && current.activeExplanation != null -> current.activeExplanation
             else -> ExplanationBuilder.format(
-                insight,
+                safeInsight,
                 names,
                 current.locale,
                 level = current.explanationLevel,

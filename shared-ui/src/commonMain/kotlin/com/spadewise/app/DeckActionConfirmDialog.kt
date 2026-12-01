@@ -1,6 +1,7 @@
 package com.spadewise.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,9 +9,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import com.spadewise.skins.LocalSkinTokens
 
 /**
@@ -33,8 +48,37 @@ internal fun DeckActionConfirmDialog(
     }
     val summary = deckSummaryText(kind, isBn)
     val rows = deckImpactRows(kind, str, isBn)
+    val cancelFocusRequester = remember { FocusRequester() }
+    val confirmFocusRequester = remember { FocusRequester() }
+    var focusOnCancel by remember(kind) { mutableStateOf(true) }
+    LaunchedEffect(kind) {
+        runCatching { cancelFocusRequester.requestFocus() }
+    }
 
-    SpadePanel(modifier = modifier.testTag("deck_confirm_dialog")) {
+    SpadePanel(
+        modifier = modifier
+            .testTag("deck_confirm_dialog")
+            .onPreviewKeyEvent { event ->
+                when {
+                    event.type == KeyEventType.KeyDown && event.key == Key.Escape -> {
+                        onCancel()
+                        true
+                    }
+                    event.type == KeyEventType.KeyDown && event.key == Key.Tab -> {
+                        focusOnCancel = !focusOnCancel
+                        runCatching {
+                            val target = if (focusOnCancel) cancelFocusRequester else confirmFocusRequester
+                            target.requestFocus()
+                        }
+                        true
+                    }
+                    event.key == Key.Tab -> true
+                    else -> false
+                }
+            }
+            .focusable()
+            .semantics { paneTitle = title },
+    ) {
         BasicText(
             text = title,
             style = skin.typography.screenHeading.copy(color = skin.colors.textPrimary),
@@ -71,13 +115,19 @@ internal fun DeckActionConfirmDialog(
                 text = str.cancelBtn,
                 onClick = onCancel,
                 tag = "btn_cancel_deck_action",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(cancelFocusRequester)
+                    .focusable(),
             )
             SpadePrimaryButton(
                 text = str.confirmBtn,
                 onClick = onConfirm,
                 tag = "btn_confirm_deck_action",
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(confirmFocusRequester)
+                    .focusable(),
             )
         }
     }

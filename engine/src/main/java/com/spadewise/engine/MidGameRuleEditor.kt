@@ -63,11 +63,12 @@ object MidGameRuleEditor {
 
     /** Computes per-field diffs, effective timings, and any repairable conflicts for [proposed]. */
     fun analyzeChange(state: GameState, proposed: RuleSet): RuleChangePlan {
-        val cur = state.pendingNextRoundRules ?: state.pendingNextTrickRules ?: state.ruleSet
+        val trickBase = state.pendingNextTrickRules ?: state.ruleSet
+        val roundBase = state.pendingNextRoundRules ?: state.ruleSet
         val trickInProgress = state.phase == GamePhase.PLAYING && state.currentTrick.plays.isNotEmpty()
         val trickTiming = if (trickInProgress) RuleChangeTiming.NEXT_TRICK else RuleChangeTiming.IMMEDIATE
-        val diffs = collectDiffs(cur, proposed, state, trickTiming)
-        val conflicts = collectConflicts(state, cur, proposed)
+        val diffs = collectDiffs(trickBase, roundBase, proposed, state, trickTiming)
+        val conflicts = collectConflicts(state, roundBase, proposed)
         return RuleChangePlan(diffs = diffs, conflicts = conflicts)
     }
 
@@ -231,6 +232,7 @@ object MidGameRuleEditor {
 
     private fun collectDiffs(
         cur: RuleSet,
+        roundBase: RuleSet,
         proposed: RuleSet,
         state: GameState,
         trickTiming: RuleChangeTiming,
@@ -240,21 +242,22 @@ object MidGameRuleEditor {
         }
         addIfChanged(
             "Players",
-            cur.playerCount.toString(),
+            roundBase.playerCount.toString(),
             proposed.playerCount.toString(),
             RuleChangeTiming.NEXT_ROUND,
         )
         addIfChanged(
             "First leader",
-            "Seat ${cur.startingPlayerIndex + 1}",
+            "Seat ${roundBase.startingPlayerIndex + 1}",
             "Seat ${proposed.startingPlayerIndex + 1}",
             RuleChangeTiming.NEXT_ROUND,
         )
         addIfChanged("Direction", cur.direction.code, proposed.direction.code, trickTiming)
         val callConflict = hasCallRangeConflict(state, proposed)
         val callTiming = if (callConflict) RuleChangeTiming.NEXT_ROUND else RuleChangeTiming.IMMEDIATE
-        addIfChanged("Min call", cur.minCall.toString(), proposed.minCall.toString(), callTiming)
-        addIfChanged("Max call", cur.maxCall.toString(), proposed.maxCall.toString(), callTiming)
+        val callBase = if (callConflict || roundBase != state.ruleSet) roundBase else cur
+        addIfChanged("Min call", callBase.minCall.toString(), proposed.minCall.toString(), callTiming)
+        addIfChanged("Max call", callBase.maxCall.toString(), proposed.maxCall.toString(), callTiming)
         addIfChanged(
             "Short grace",
             cur.underTolerance.toString(),
@@ -275,7 +278,7 @@ object MidGameRuleEditor {
         )
         addIfChanged(
             "Redeal weak",
-            cur.redealEnabled.toString(),
+            roundBase.redealEnabled.toString(),
             proposed.redealEnabled.toString(),
             RuleChangeTiming.NEXT_ROUND,
         )
@@ -306,82 +309,86 @@ object MidGameRuleEditor {
         )
     }
 
-    private fun collectConflicts(state: GameState, cur: RuleSet, proposed: RuleSet): List<RuleConflict> = buildList {
-        if (proposed.playerCount != cur.playerCount) {
-            add(
-                RuleConflict(
-                    kind = RuleConflictKind.PLAYER_COUNT_CHANGED,
-                    description = "Player count changed (${cur.playerCount} to ${proposed.playerCount}).",
-                    options = listOf(
-                        RuleRepairAction.APPLY_NEXT_ROUND,
-                        RuleRepairAction.REDEAL_NOW_WITH_NEW_RULES,
+    private fun collectConflicts(state: GameState, roundBase: RuleSet, proposed: RuleSet): List<RuleConflict> =
+        buildList {
+            val live = state.ruleSet
+            if (proposed.playerCount != live.playerCount && proposed.playerCount != roundBase.playerCount) {
+                add(
+                    RuleConflict(
+                        kind = RuleConflictKind.PLAYER_COUNT_CHANGED,
+                        description = "Player count changed (${live.playerCount} to ${proposed.playerCount}).",
+                        options = listOf(
+                            RuleRepairAction.APPLY_NEXT_ROUND,
+                            RuleRepairAction.REDEAL_NOW_WITH_NEW_RULES,
+                        ),
+                        defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
                     ),
-                    defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
-                ),
-            )
-        }
-        if (proposed.startingPlayerIndex != cur.startingPlayerIndex) {
-            add(
-                RuleConflict(
-                    kind = RuleConflictKind.STARTING_PLAYER_CHANGED,
-                    description = "First-to-lead seat changed.",
-                    options = listOf(
-                        RuleRepairAction.APPLY_NEXT_ROUND,
-                        RuleRepairAction.REDEAL_NOW_WITH_NEW_RULES,
-                    ),
-                    defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
-                ),
-            )
-        }
-        if (proposed.redealEnabled != cur.redealEnabled) {
-            add(
-                RuleConflict(
-                    kind = RuleConflictKind.REDEAL_ONLY_ON_NEW_DEAL,
-                    description = "Weak-hand redeal only runs when dealing a fresh hand.",
-                    options = listOf(
-                        RuleRepairAction.APPLY_NEXT_ROUND,
-                        RuleRepairAction.REDEAL_NOW_WITH_NEW_RULES,
-                    ),
-                    defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
-                ),
-            )
-        }
-        if (hasCallRangeConflict(state, proposed)) {
-            val noTricksYet = state.phase == GamePhase.PLAYING &&
-                state.completedTricks.isEmpty() &&
-                state.currentTrick.plays.isEmpty()
-            val canRestartBidding = state.phase == GamePhase.BIDDING || noTricksYet
-            val fitsCurrentHand = proposed.maxCall <= state.ruleSet.handSize
-            val opts = buildList {
-                add(RuleRepairAction.APPLY_NEXT_ROUND)
-                if (fitsCurrentHand) add(RuleRepairAction.CLAMP_EXISTING_CALLS)
-                if (canRestartBidding && fitsCurrentHand) {
-                    add(RuleRepairAction.RESTART_BIDDING)
-                }
+                )
             }
-            add(
-                RuleConflict(
-                    kind = RuleConflictKind.CALL_RANGE_CONFLICT,
-                    description = "Current bids fall outside ${proposed.minCall}..${proposed.maxCall}.",
-                    options = opts,
-                    defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
-                ),
-            )
-        }
-        if (isMatchTargetAlreadyReached(state, proposed.gameEndCondition)) {
-            add(
-                RuleConflict(
-                    kind = RuleConflictKind.MATCH_ALREADY_ENDED,
-                    description = "The new match target is already reached.",
-                    options = listOf(
-                        RuleRepairAction.END_AFTER_THIS_ROUND,
-                        RuleRepairAction.RAISE_TARGET_ABOVE_CURRENT,
+            if (proposed.startingPlayerIndex != live.startingPlayerIndex &&
+                proposed.startingPlayerIndex != roundBase.startingPlayerIndex
+            ) {
+                add(
+                    RuleConflict(
+                        kind = RuleConflictKind.STARTING_PLAYER_CHANGED,
+                        description = "First-to-lead seat changed.",
+                        options = listOf(
+                            RuleRepairAction.APPLY_NEXT_ROUND,
+                            RuleRepairAction.REDEAL_NOW_WITH_NEW_RULES,
+                        ),
+                        defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
                     ),
-                    defaultOption = RuleRepairAction.END_AFTER_THIS_ROUND,
-                ),
-            )
+                )
+            }
+            if (proposed.redealEnabled != live.redealEnabled && proposed.redealEnabled != roundBase.redealEnabled) {
+                add(
+                    RuleConflict(
+                        kind = RuleConflictKind.REDEAL_ONLY_ON_NEW_DEAL,
+                        description = "Weak-hand redeal only runs when dealing a fresh hand.",
+                        options = listOf(
+                            RuleRepairAction.APPLY_NEXT_ROUND,
+                            RuleRepairAction.REDEAL_NOW_WITH_NEW_RULES,
+                        ),
+                        defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
+                    ),
+                )
+            }
+            if (hasCallRangeConflict(state, proposed)) {
+                val noTricksYet = state.phase == GamePhase.PLAYING &&
+                    state.completedTricks.isEmpty() &&
+                    state.currentTrick.plays.isEmpty()
+                val canRestartBidding = state.phase == GamePhase.BIDDING || noTricksYet
+                val fitsCurrentHand = proposed.maxCall <= state.ruleSet.handSize
+                val opts = buildList {
+                    add(RuleRepairAction.APPLY_NEXT_ROUND)
+                    if (fitsCurrentHand) add(RuleRepairAction.CLAMP_EXISTING_CALLS)
+                    if (canRestartBidding && fitsCurrentHand) {
+                        add(RuleRepairAction.RESTART_BIDDING)
+                    }
+                }
+                add(
+                    RuleConflict(
+                        kind = RuleConflictKind.CALL_RANGE_CONFLICT,
+                        description = "Current bids fall outside ${proposed.minCall}..${proposed.maxCall}.",
+                        options = opts,
+                        defaultOption = RuleRepairAction.APPLY_NEXT_ROUND,
+                    ),
+                )
+            }
+            if (isMatchTargetAlreadyReached(state, proposed.gameEndCondition)) {
+                add(
+                    RuleConflict(
+                        kind = RuleConflictKind.MATCH_ALREADY_ENDED,
+                        description = "The new match target is already reached.",
+                        options = listOf(
+                            RuleRepairAction.END_AFTER_THIS_ROUND,
+                            RuleRepairAction.RAISE_TARGET_ABOVE_CURRENT,
+                        ),
+                        defaultOption = RuleRepairAction.END_AFTER_THIS_ROUND,
+                    ),
+                )
+            }
         }
-    }
 
     private fun hasCallRangeConflict(state: GameState, proposed: RuleSet): Boolean {
         if (state.phase == GamePhase.ROUND_OVER || state.phase == GamePhase.MATCH_OVER) return false

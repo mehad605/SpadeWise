@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +51,7 @@ internal fun GlossaryTermChipsRow(
     modifier: Modifier = Modifier,
 ) {
     val allEntries = ExplanationBuilder.glossary(locale)
-    val matched = findMatchedEntries(text, allEntries)
+    val matched = remember(text, locale) { findMatchedEntries(text, allEntries) }
     if (matched.isEmpty()) return
     val skin = LocalSkinTokens.current
     val activeEntry = activeTermId?.let { id -> allEntries.firstOrNull { it.id == id } }
@@ -158,6 +160,16 @@ private fun GlossaryTooltipPopup(entry: GlossaryEntry, str: UiStrings, onDismiss
             .clip(shape)
             .background(skin.colors.surfaceRaised)
             .border(skin.sizes.strokeMedium, skin.colors.accentPrimary, shape)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            }
+            .semantics { paneTitle = entry.term }
             .padding(skin.spacing.md),
         verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
     ) {

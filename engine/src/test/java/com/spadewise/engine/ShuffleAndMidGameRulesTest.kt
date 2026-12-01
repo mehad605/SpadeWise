@@ -276,6 +276,30 @@ class ShuffleAndMidGameRulesTest {
         return next
     }
 
+    @Test
+    fun `staged next-round edit normalizes baseline for subsequent immediate edits and clean reverts`() {
+        val initial = GameEngine.newMatch(RuleSet(playerCount = 4, startingPlayerIndex = 0), seed = 42L)
+        val stage5 = initial.ruleSet.copy(playerCount = 5, maxCall = 10)
+        val afterStage5 = MidGameRuleEditor.applyChange(
+            initial,
+            stage5,
+            mapOf(RuleConflictKind.PLAYER_COUNT_CHANGED to RuleRepairAction.APPLY_NEXT_ROUND),
+        ).updatedState
+        assertEquals(5, afterStage5.pendingNextRoundRules?.playerCount)
+
+        // Subsequent immediate edit while keeping playerCount=5 does not re-trigger PLAYER_COUNT_CHANGED conflict
+        val immediateWhileStaged = stage5.copy(overTolerance = 1)
+        val immediatePlan = MidGameRuleEditor.analyzeChange(afterStage5, immediateWhileStaged)
+        assertTrue(immediatePlan.diffs.any { it.fieldName == "Extra limit" })
+        assertFalse(immediatePlan.conflicts.any { it.kind == RuleConflictKind.PLAYER_COUNT_CHANGED })
+
+        // Reverting playerCount back to live 4 does not spuriously conflict with redeal prompt
+        val revertPlan = MidGameRuleEditor.analyzeChange(afterStage5, initial.ruleSet)
+        assertFalse(revertPlan.conflicts.any { it.kind == RuleConflictKind.PLAYER_COUNT_CHANGED })
+        val reverted = MidGameRuleEditor.applyChange(afterStage5, initial.ruleSet).updatedState
+        assertNull(reverted.pendingNextRoundRules)
+    }
+
     private fun assertAll52CardsConserved(state: GameState) {
         val seen = BooleanArray(Card.DECK_SIZE)
         var count = 0

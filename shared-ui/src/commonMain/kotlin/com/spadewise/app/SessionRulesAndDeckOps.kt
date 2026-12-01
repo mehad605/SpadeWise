@@ -74,7 +74,12 @@ internal object SessionRulesAndDeckOps {
             dealAnimationMode = if (dealActive) DealAnimationMode.FULL_DEAL else current.dealAnimationMode,
         )
         val refreshed = if (dealActive) baseUpdated else refreshInsight(baseUpdated)
-        val newAdvice = recommendationSummaryOrNull(refreshed.activeInsight)
+        val evalForBanner = if (dealActive && refreshed.learningMode == LearningMode.COACH) {
+            refreshInsight(baseUpdated)
+        } else {
+            refreshed
+        }
+        val newAdvice = recommendationSummaryOrNull(evalForBanner.activeInsight)
         val adviceChanged = oldAdvice != null && newAdvice != null && oldAdvice != newAdvice
         val bannerExp = ExplanationBuilder.formatRuleChangeImpact(
             diffs = result.appliedDiffs,
@@ -117,6 +122,7 @@ internal object SessionRulesAndDeckOps {
             DeckActionKind.REDEAL_ROUND -> DealAnimationMode.FULL_DEAL
         }
         val dealActive = animateDeals
+        // Reshuffle changes hidden hands mid-round, so prior replay actions cannot replay deterministically onto newGs.
         val updated = current.copy(
             ruleSet = newGs.ruleSet,
             gameState = newGs,
@@ -164,6 +170,7 @@ internal object SessionRulesAndDeckOps {
         AppIntent.StepBotOrTutor,
         AppIntent.StartNextRound,
         AppIntent.OpenMidGameRulesEditor,
+        is AppIntent.ApplyMidGameRules,
         is AppIntent.RequestDeckAction,
         AppIntent.ConfirmDeckAction,
         -> true

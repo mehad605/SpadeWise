@@ -220,6 +220,7 @@ class NewFeaturesFlowTest {
         assertEquals(5, nextRoundState.gameState!!.pendingNextRoundRules?.playerCount)
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun `reshuffle remaining and redeal round dialogs preserve invariants`() {
         val controller = GameSessionController(
@@ -245,6 +246,18 @@ class NewFeaturesFlowTest {
         assertEquals(GamePhase.PLAYING, uiState.gameState!!.phase)
         val beforeCalls = uiState.gameState!!.calls
         val handSizeBefore = uiState.gameState!!.hands[0].size
+
+        composeRule.onNodeWithTag("btn_table_menu").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_deck_reshuffle").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("deck_confirm_dialog").assertIsDisplayed()
+        // Escape key cancels deck confirmation dialog cleanly without dismissing via scrim
+        composeRule.onNodeWithTag("btn_cancel_deck_action").requestFocus().performKeyInput {
+            pressKey(Key.Escape)
+        }
+        composeRule.waitForIdle()
+        assertNull(uiState.pendingDeckAction)
 
         composeRule.onNodeWithTag("btn_table_menu").performClick()
         composeRule.waitForIdle()
@@ -287,11 +300,13 @@ class NewFeaturesFlowTest {
         composeRule.mainClock.advanceTimeByFrame()
         assertTrue(uiState.isDealingAnimationActive)
 
-        // Blocked while animation is active
+        // Blocked while animation is active (including ApplyMidGameRules)
         uiState = controller.dispatch(AppIntent.SubmitCall(2))
         assertTrue(uiState.gameState!!.calls.all { it == null })
         uiState = controller.dispatch(AppIntent.StepBotOrTutor)
         assertTrue(uiState.gameState!!.calls.all { it == null })
+        uiState = controller.dispatch(AppIntent.ApplyMidGameRules())
+        assertTrue(uiState.isDealingAnimationActive)
 
         // Frame-0 Escape skip unlocks immediately
         composeRule.onNodeWithTag("shuffle_deal_overlay").requestFocus().performKeyInput {

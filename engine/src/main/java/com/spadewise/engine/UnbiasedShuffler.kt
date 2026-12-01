@@ -45,7 +45,7 @@ object UnbiasedShuffler {
      * Generates a 64-bit random seed from two independent 32-bit cryptographic draws.
      */
     fun nextLongSeed(intBitsProvider: () -> Int = ::cryptoNextIntBits): Long {
-        val hi = intBitsProvider().toLong() shl 32
+        val hi = (intBitsProvider().toLong() and MASK_32_BITS) shl 32
         val lo = intBitsProvider().toLong() and MASK_32_BITS
         return hi or lo
     }

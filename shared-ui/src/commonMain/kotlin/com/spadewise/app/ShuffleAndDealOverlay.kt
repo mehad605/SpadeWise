@@ -99,11 +99,13 @@ internal fun ShuffleAndDealOverlay(
             .focusRequester(focusRequester)
             .focusable()
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
-                    finishOnce(true)
-                    true
-                } else {
-                    false
+                when {
+                    event.type == KeyEventType.KeyDown && event.key == Key.Escape -> {
+                        finishOnce(true)
+                        true
+                    }
+                    event.key == Key.Tab -> true
+                    else -> false
                 }
             }
             .clickable(

@@ -243,17 +243,44 @@ internal object TableMathLevelFormatter {
         val spadesLeft = spadeOdds?.unseenRemainingCount ?: 0
         val trumpFrac = TableFractionMath.toRoundFraction(suitOdds.probOpponentCanTrumpLead).label(locale)
         val spadesPrefix = formatSpadesRemainingPrefix(spadesLeft, insight)
+        if (locale == ExplanationLocale.BN) {
+            return "বাইরে $spadesLeft টি ইস্কাবন বাকি। কেউ তুরুপ করার সুযোগ: $trumpFrac।"
+        }
+        return buildEnTrumpOrVoidLine(suitOdds, insight, spadesLeft, spadesPrefix, trumpFrac)
+    }
+
+    private fun buildEnTrumpOrVoidLine(
+        suitOdds: SuitOdds,
+        insight: PlayInsight,
+        spadesLeft: Int,
+        spadesPrefix: String,
+        trumpFrac: String,
+    ): String {
+        val isLowSideCard = !insight.recommendedCard.suit.isTrump &&
+            insight.recommendedCard.suit == suitOdds.suit &&
+            !insight.isRecommendedWinGuaranteed &&
+            insight.recommendedWinProbability < 0.25
+        val isNonLastTrumpOverVoid = !insight.turnOrder.isLastToAct &&
+            insight.recommendedCard.suit.isTrump &&
+            insight.leadSuit != null &&
+            !insight.leadSuit!!.isTrump
         return when {
-            locale == ExplanationLocale.BN ->
-                "বাইরে $spadesLeft টি ইস্কাবন বাকি। কেউ তুরুপ করার সুযোগ: $trumpFrac।"
             suitOdds.suit.isTrump && spadesLeft == 0 ->
                 "Zero Spades remain unseen. Spades are the trump suit, so no other suit can beat your Spade."
             suitOdds.suit.isTrump ->
                 "$spadesPrefix Spades are the trump suit, so no other suit can trump this play."
             spadesLeft == 0 ->
                 "Zero Spades remain unseen, so nobody can trump this suit."
+            suitOdds.probOpponentCanTrumpLead <= 0.001 && isLowSideCard ->
+                "$spadesPrefix With ${suitOdds.unseenRemainingCount} ${suitOdds.suit.displayName} unseen, " +
+                    "rival trump danger is near zero; higher unseen ${suitOdds.suit.displayName} are the real threat."
             suitOdds.probOpponentCanTrumpLead <= 0.001 ->
-                "$spadesPrefix Rival trump danger on ${suitOdds.suit.displayName} is near zero."
+                "$spadesPrefix With ${suitOdds.unseenRemainingCount} ${suitOdds.suit.displayName} unseen, " +
+                    "rival trump danger is near zero."
+            isNonLastTrumpOverVoid ->
+                "$spadesPrefix Chance a later player holds zero ${suitOdds.suit.displayName} to overtrump is " +
+                    "$trumpFrac, so ${insight.recommendedCard.shortLabel} is safer than lower Spades even though " +
+                    "all trumps win most deals."
             else ->
                 "$spadesPrefix Chance a rival can trump ${suitOdds.suit.displayName}: $trumpFrac."
         }
@@ -297,8 +324,9 @@ internal object TableMathLevelFormatter {
             cand.winCurrentTrickProbability < 0.20 &&
             cand.card.rank.isHonor
         val isRiskyZeroLead = isRiskyZeroWinLead(cand, isTopBest, insight)
+        val isLowerTrumpBackup = isLowerTrumpBackup(cand, isTopBest, insight)
         val label = when {
-            isHonorLowWin || isRiskyZeroLead -> RiskLabel.RISKY
+            isHonorLowWin || isRiskyZeroLead || isLowerTrumpBackup -> RiskLabel.RISKY
             isTopBest -> RiskLabel.SAFE
             cand.evDeltaFromBest <= -0.45 -> RiskLabel.AVOID
             cand.evDeltaFromBest <= -0.15 -> RiskLabel.RISKY
@@ -318,6 +346,16 @@ internal object TableMathLevelFormatter {
         return cand.winCurrentTrickProbability < 0.05 && insight.callContext.tricksNeededToMake > 0
     }
 
+    private fun isLowerTrumpBackup(cand: CardEvaluation, isTopBest: Boolean, insight: PlayInsight): Boolean {
+        val leadSuit = insight.leadSuit ?: return false
+        return !isTopBest &&
+            cand.card.suit.isTrump &&
+            !cand.isGuaranteedTrickWin &&
+            !insight.turnOrder.isLastToAct &&
+            !leadSuit.isTrump &&
+            cand.card.rank.strength < insight.recommendedCard.rank.strength
+    }
+
     private fun buildCandidateReason(
         cand: CardEvaluation,
         isTopBest: Boolean,
@@ -333,10 +371,15 @@ internal object TableMathLevelFormatter {
             return "Only legal card ($winFrac win odds) — rules require playing ${cand.card.shortLabel}"
         }
         val isSingletonClear = isSingletonKingClearance(insight, cand.card)
+        val leadSuit = insight.leadSuit
+        val isLowerTrumpBackup = isLowerTrumpBackup(cand, isTopBest, insight)
         return when {
             cand.isGuaranteedTrickWin -> "Wins for sure — zero unseen cards can beat ${cand.card.shortLabel}"
             isTopBest && isSingletonClear ->
                 "Clear this suit — loses now to clear ${cand.card.suit.displayName} so Spades win later"
+            isLowerTrumpBackup && leadSuit != null ->
+                "Lower trump backup — a later player with zero ${leadSuit.displayName} " +
+                    "could beat ${cand.card.shortLabel} with a higher Spade"
             cand.winCurrentTrickProbability < 0.20 ->
                 lowWinReason(isTopBest, insight, label, winFrac)
             label == RiskLabel.SAFE && isTopBest -> "Best table choice with win odds $winFrac"

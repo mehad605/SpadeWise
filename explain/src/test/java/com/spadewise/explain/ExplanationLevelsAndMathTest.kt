@@ -53,6 +53,9 @@ class ExplanationLevelsAndMathTest {
             assertEquals(7, example.steps.size)
             assertTrue(example.steps.any { it.body.contains("52") || it.body.contains("৫২") })
             assertTrue(example.steps.any { it.body.contains("42") || it.body.contains("৪২") })
+            if (locale == ExplanationLocale.EN) {
+                assertEquals("Suppose 10 cards are already seen", example.steps[5].title)
+            }
         }
     }
 
@@ -136,6 +139,11 @@ class ExplanationLevelsAndMathTest {
 
             // Level 3 checks: zero decimals, round fractions <= 5pp error, Safe/Risky/Avoid, best move intact
             verifyTableMathConstraints("Hand #${scenario.index}", insight, tableMath)
+            if (scenario.index == 4) {
+                val threeSpades = tableMath.playAssessments.first { it.card == Card.parse("3S") }
+                assertEquals(RiskLabel.RISKY, threeSpades.label)
+                assertTrue(threeSpades.reason.contains("Lower trump backup"))
+            }
         }
 
         // Write rendered packet for Phase 3 council verification

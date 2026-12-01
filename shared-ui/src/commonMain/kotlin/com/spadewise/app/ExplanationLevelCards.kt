@@ -3,6 +3,7 @@ package com.spadewise.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -17,6 +19,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import com.spadewise.engine.Card
+import com.spadewise.engine.Rank
+import com.spadewise.engine.Suit
 import com.spadewise.explain.ExplanationBuilder
 import com.spadewise.explain.ExplanationLevel
 import com.spadewise.explain.ExplanationLocale
@@ -250,11 +255,71 @@ private fun WorkedDeckExampleCard(locale: ExplanationLocale, str: UiStrings) {
             ),
             style = skin.typography.tabularValue.copy(color = skin.colors.textSecondary),
         )
+        WorkedDeckSuitRows(suitRows = example.suitRows, targetCard = example.targetCard)
         example.steps.forEach { step ->
             BasicText(
                 text = str.digits("${step.stepNumber}. ${step.title}: ${step.body}"),
                 style = skin.typography.bodySecondary.copy(color = skin.colors.textPrimary),
             )
+        }
+    }
+}
+
+@Composable
+private fun WorkedDeckSuitRows(suitRows: List<Pair<Suit, List<Rank>>>, targetCard: Card) {
+    val skin = LocalSkinTokens.current
+    val shape = RoundedCornerShape(skin.radii.badge)
+    Column(
+        modifier = Modifier
+            .testTag("worked_deck_suit_rows")
+            .fillMaxWidth()
+            .clip(shape)
+            .background(skin.colors.surfaceInset)
+            .border(skin.sizes.strokeHairline, skin.colors.borderSubtle, shape)
+            .padding(skin.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
+    ) {
+        suitRows.sortedByDescending { it.first.ordinal }.forEach { (suit, ranks) ->
+            WorkedDeckSuitRow(suit = suit, ranks = ranks, targetCard = targetCard)
+        }
+    }
+}
+
+@Composable
+private fun WorkedDeckSuitRow(suit: Suit, ranks: List<Rank>, targetCard: Card) {
+    val skin = LocalSkinTokens.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(skin.spacing.xxs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = suit.symbol,
+            style = skin.typography.labelMedium.copy(color = skin.colors.textPrimary),
+            modifier = Modifier.padding(end = skin.spacing.xs),
+        )
+        ranks.forEach { rank ->
+            val isTarget = suit == targetCard.suit && rank == targetCard.rank
+            val cellShape = RoundedCornerShape(skin.radii.badge)
+            val cellBg = if (isTarget) skin.colors.accentPrimary else skin.colors.surfaceRaised
+            val cellFg = if (isTarget) skin.colors.onAccentPrimary else skin.colors.textPrimary
+            val cellBorder = if (isTarget) skin.colors.accentPrimary else skin.colors.borderSubtle
+            val cellLabel = if (isTarget) "${rank.label}${suit.symbol}" else rank.label
+            Box(
+                modifier = Modifier
+                    .clip(cellShape)
+                    .background(cellBg)
+                    .border(skin.sizes.strokeHairline, cellBorder, cellShape)
+                    .padding(horizontal = skin.spacing.xs, vertical = skin.spacing.xxs),
+            ) {
+                BasicText(
+                    text = cellLabel,
+                    style = skin.typography.labelSmall.copy(color = cellFg),
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

@@ -298,7 +298,7 @@ internal object ExplainNewLevelFormatter {
             MathStep(
                 stepNumber = 1,
                 title = "The question",
-                body = "How many tricks can your hand safely win if you call $rec?",
+                body = "How many tricks (rounds won) can your hand safely win if you call (bid) $rec?",
             ),
             MathStep(
                 stepNumber = 2,
@@ -319,9 +319,11 @@ internal object ExplainNewLevelFormatter {
             MathStep(
                 stepNumber = 4,
                 title = "Write counts as fractions",
-                body = "Unseen $focusName cards are ${focusSuit.unseenRemainingCount}/$unseenTotal of remaining " +
-                    "cards. Chance someone has zero $focusName is $voidFracNum/$voidFracDen, and chance to win " +
-                    "enough tricks for call $rec is $makeFracNum/$voidFracDen.",
+                body = "Unseen $focusName cards are ${focusSuit.unseenRemainingCount} out of $unseenTotal " +
+                    "(${focusSuit.unseenRemainingCount}/$unseenTotal). Chance someone has zero $focusName " +
+                    "is $voidFracNum out of $voidFracDen ($voidFracNum/$voidFracDen), and chance to win " +
+                    "enough tricks for call $rec is $makeFracNum out of $voidFracDen " +
+                    "($makeFracNum/$voidFracDen).",
                 formula = "Suit share = ${focusSuit.unseenRemainingCount}/$unseenTotal · " +
                     "Call success = $makeFracNum/$voidFracDen",
                 highlightedCards = suitCards,

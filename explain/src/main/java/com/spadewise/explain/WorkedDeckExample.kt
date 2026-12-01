@@ -89,7 +89,7 @@ object WorkedDeckExample {
             ),
             MathStep(
                 stepNumber = 6,
-                title = "Follow-up: you already see 10 cards",
+                title = "Suppose 10 cards are already seen",
                 body = "What if you already see 10 cards, and none of them is A♥? " +
                     "Now 52 - 10 = 42 unseen cards remain, and A♥ is one of them.",
                 formula = "52 - 10 seen = 42 unseen cards left",

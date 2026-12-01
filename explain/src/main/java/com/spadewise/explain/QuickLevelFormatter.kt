@@ -157,7 +157,7 @@ internal object QuickLevelFormatter {
             insight.guaranteedTricks >= rec && rec > 0 ->
                 "Call $rec because your top Spades make $rec tricks safe."
             spades.isEmpty() ->
-                "Call $rec because zero Spades leaves your side cards at risk of trumping."
+                "Call $rec because zero Spades leaves your side cards at risk of being trumped."
             makePct >= 70 ->
                 "Call $rec because it matches your hand with low risk of missing your bid."
             else ->

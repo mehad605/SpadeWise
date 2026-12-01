@@ -118,6 +118,7 @@ class NewFeaturesFlowTest {
         composeRule.onNodeWithTag("btn_toggle_worked_example").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("worked_deck_example_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("worked_deck_suit_rows").performScrollTo().assertIsDisplayed()
 
         // Keyboard focus + Enter opens glossary tooltip; Escape dismisses
         val hasTrumpChip = composeRule.onAllNodesWithTag(

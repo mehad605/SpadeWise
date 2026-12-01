@@ -21,11 +21,11 @@ Strict ownership preserved: zero edits in `skins/`, `ui-demos/`, or root `build.
 
 ---
 
-## 2. Explanation Council — 6-Persona Convergence Log (Rounds 1–8)
+## 2. Explanation Council — 6-Persona Convergence Log (Rounds 1–10)
 
 Personas evaluated against real rendered hand outputs from `SampleHandSuite`, `WorkedDeckExample`, `TableCheatCardCatalog`, and 3-level formatters (`QuickLevelFormatter`, `ExplainNewLevelFormatter`, `TableMathLevelFormatter`):
 Beginner, Casual, Math Teacher, Veteran, Non-native English, Accessibility.
-Free model pool used: `opencode/iceman-free`, `opencode/hy4-flash-free`, `opencode/deepseek-v4.1-flash-free`, `opencode/nemotron-3.5-super-vl-free`, `opencode/beam-free`.
+Free model pool used: `opencode/iceman-free`, `opencode/hy4-flash-free`, `opencode/deepseek-v4.1-flash-free`, `opencode/nemotron-3.5-super-vl-free`, `opencode/nemotron-3.5-lightning-free`, `opencode/beam-free`, `opencode/mimo-v2.6-flash-free`, `opencode/flint-40b-free`.
 
 | Round | Verdict Summary | Key Outcomes, Substitutions & Fixes Applied |
 | --- | --- | --- |
@@ -37,6 +37,30 @@ Free model pool used: `opencode/iceman-free`, `opencode/hy4-flash-free`, `openco
 | Round 6 (v6) | **3/6 APPROVE** (Casual, Veteran, Accessibility) | Beginner requested clearer reasoning on Hand #4 why 4 cards are legal; Math Teacher queried Hand #8 `Q♣` 7% (`J♣ 10♣ > Q♣` audit); Non-native flagged informal phrases (`"right now"`, `"fits"`, `"out there"`). Cleaned up in v7. |
 | Round 7 (v7) | **5/6 APPROVE** | Beginner (`opencode/iceman-free`), Casual (`opencode/iceman-free` fallback), Math Teacher (`opencode/hy4-flash-free`), Non-native (`opencode/nemotron-3.5-super-vl-free`), and Accessibility (`opencode/nemotron-3.5-super-vl-free` fallback) approved. Veteran (`opencode/iceman-free`) rejected Hand #8 `Q♣ [SAFE]`. Changed `Q♣` label to `[RISKY]`. |
 | Round 8 (v8, commit `334fa09`) | **4/6 APPROVE** | Beginner (`iceman-free`), Casual (`iceman-free`), Math Teacher (`hy4-flash-free`), and Accessibility (`nemotron-3.5-super-vl-free`) approved. Two remaining rejections documented honestly: (1) Veteran (`iceman-free`) rejected Hand #4 `3♠ [SAFE]` despite genuine 98% odds verified by Math Teacher; (2) Non-native fallback (`hy4-flash-free`) objected to `SampleHandSuite` internal debug separator `"Follow-up: you already see 10 cards: What if..."` (test-harness formatting rather than player-facing UI). |
+| Round 9 (v9) | **1/6 APPROVE** (Math Teacher) | Applied Cycle 1 fixes (Worked Example Step 6 title `"Suppose 10 cards are already seen"` and Hand #4 `3♠`/`6♠` `[RISKY]` `"Lower trump backup..."` reason). Math Teacher approved; Non-native flagged `"at risk of trumping"` -> `"at risk of being trumped"`; Casual flagged Hand #8 near-zero trump danger clarity; Beginner queried Level 2 Step 4 fractions; Veteran/Accessibility flagged `[RISKY]` paired with `(more than 9 in 10)` on Hand #4. Applied copy clarifications across `:explain` for Round 10 while keeping Cycle 1 `RiskLabel.RISKY` spec intact. |
+| Round 10 (v10, cycle cap) | **1/6 APPROVE** (Math Teacher) | Verified all Cycle 1 + Round 9 copy fixes. Math Teacher approved (`Hand #7, Level 3`); remaining 5 personas raised targeted new feedback (Beginner: `"trumps"` word in Hand #4 Level 1; Casual: tricks needed before current trick finishes; Veteran: preferring `K♠` over `9♠` in Hand #4 `:tutor`; Non-native: `"Unseen Diamonds cards"` doubled noun; Accessibility: splitting mixed-suit `[cards: ...]` per suit). Max Round 10 cap reached; documented honestly below without modifying `:tutor` or `:engine`. |
+
+### Round 9 Detailed Persona Scorecard
+
+| Persona | Model | Verdict | Cited Example | Fix |
+| --- | --- | --- | --- | --- |
+| Absolute Beginner | `opencode/iceman-free` | REJECT | Hand #1, Level 2, `"Chance someone has zero Clubs is 3/100, and chance to win enough tricks for call 5 is 96/100."` | Swap fraction/percent math in Level 2 for plain "X out of 10" words, and define "trick" and "call/bid" once in simple words. |
+| Casual Player | `opencode/beam-free` | REJECT | Hand #8, Level 3, `"Rival trump danger on Clubs is near zero."` | Change that line to warn of high trump danger from 10 unseen Spades, matching Q♣'s under-1-in-10 win odds. |
+| Veteran Player | `opencode/iceman-free` (fallback from `opencode/mimo-v2.6-flash-free` timeout `124`) | REJECT | Hand #4, Level 3, `"Candidate 3♠ [RISKY] (more than 9 in 10): Lower trump backup — a later player with zero Clubs could beat 3♠ with a higher Spade"` | 3♠ and 6♠ cannot share same "more than 9 in 10" win odds as 9♠ if later void player can overtrump them; lower their win odds or label math to match overtrump risk. |
+| Math Teacher | `opencode/hy4-flash-free` | APPROVE | Hand #7, Level 3, `"Spades are the trump suit, so no other suit can trump this play."` | None |
+| Non-native English Speaker | `opencode/hy4-flash-free` (fallback from `opencode/nemotron-3.5-super-vl-free` timeout `124`) | REJECT | Hand #3, Level 1, `"Action: Call 3 because zero Spades leaves your side cards at risk of trumping."` | Change "at risk of trumping" to "at risk of being trumped" — active form says your cards do the trumping, but meaning is opponents trump them. |
+| Accessibility Reviewer | `opencode/flint-40b-free` | REJECT | Hand #4, Level 3, `"Candidate 3♠ [RISKY] (more than 9 in 10): Lower trump backup — a later player with zero Clubs could beat 3♠ with a higher Spade"` | Change 3♠ tag from [RISKY] to [SAFE] — odds say more than 9 in 10, tag says risky. Contradiction. |
+
+### Round 10 Detailed Persona Scorecard
+
+| Persona | Model | Verdict | Cited Example | Fix |
+| --- | --- | --- | --- | --- |
+| Absolute Beginner | `opencode/iceman-free` | REJECT | Hand #4, Level 1, `"You have zero Clubs, so 9♠ trumps A♣."` | Replace "trumps" with plain words like "beats, because Spades are the power cards" so beginner no need know card-game jargon. |
+| Casual Player | `opencode/beam-free` | REJECT | Hand #4, Level 1, `"You still need 4 more tricks to reach your call of 4."` | Change "4 more tricks" to "3 more tricks" in Hands #4 and #6 (including their Level 2 lines), since winning the current trick counts toward the call. |
+| Veteran Player | `opencode/deepseek-v4.1-flash-free` | REJECT | Hand #4, Level 3, `"Chance a later player holds zero Clubs to overtrump is less than 1 in 10, so 9♠ is safer than lower Spades even though all trumps win most deals."` | Hand #4 make K♠ the [SAFE] sure-trump play, not 9♠, and align all levels plus trick example. |
+| Math Teacher | `opencode/hy4-flash-free` | APPROVE | Hand #7, Level 3, `"1 Spade remains unseen (A♠ already played; the last unseen Spade is J♠, which is lower than K♠)."` | None |
+| Non-native English Speaker | `opencode/hy4-flash-free` (fallback from `opencode/nemotron-3.5-lightning-free` timeout `124`) | REJECT | Hand #2, Level 2, `"Unseen Diamonds cards are 5 out of 39 (5/39)."` | Cut doubled noun. Write "Unseen diamonds are 5 out of 39 (5/39)." |
+| Accessibility Reviewer | `opencode/flint-40b-free` | REJECT | Hand #1, Level 2, `"Your sure cards (A♠ K♠ Q♠) cannot be beaten."` | Split mixed-suit [cards: ...] groups into one suit per line. |
 
 ---
 

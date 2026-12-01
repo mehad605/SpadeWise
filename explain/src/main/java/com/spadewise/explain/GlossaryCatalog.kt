@@ -25,16 +25,13 @@ internal object GlossaryCatalog {
     /** Returns unique glossary tooltip references for game terms mentioned in [text]. */
     fun findMentionedTerms(text: String, locale: ExplanationLocale): List<GlossaryTooltipRef> {
         val lower = text.lowercase()
-        val list = entries(locale)
-        return list.filter { entry ->
-            val keywords = entry.matchKeywords.ifEmpty { listOf(entry.term.lowercase()) }
-            keywords.any { kw -> lower.contains(kw.lowercase()) }
-        }.map { entry ->
-            GlossaryTooltipRef(
-                id = entry.id,
-                term = entry.term,
-                oneSentenceDef = entry.oneSentenceTooltip,
-            )
+        val indexed = when (locale) {
+            ExplanationLocale.EN -> EN_INDEX
+            ExplanationLocale.BN -> BN_INDEX
+            ExplanationLocale.ES -> ES_INDEX
+        }
+        return indexed.mapNotNull { item ->
+            if (item.second.any { kw -> lower.contains(kw) }) item.first else null
         }
     }
 
@@ -286,4 +283,19 @@ internal object GlossaryCatalog {
             matchKeywords = listOf("tolerancia", "margen"),
         ),
     )
+
+    private fun buildIndex(entries: List<GlossaryEntry>): List<Pair<GlossaryTooltipRef, List<String>>> =
+        entries.map { entry ->
+            val ref = GlossaryTooltipRef(
+                id = entry.id,
+                term = entry.term,
+                oneSentenceDef = entry.oneSentenceTooltip,
+            )
+            val keywords = entry.matchKeywords.ifEmpty { listOf(entry.term) }.map { it.lowercase() }
+            ref to keywords
+        }
+
+    private val EN_INDEX = buildIndex(EN_ENTRIES)
+    private val BN_INDEX = buildIndex(BN_ENTRIES)
+    private val ES_INDEX = buildIndex(ES_ENTRIES)
 }

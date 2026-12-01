@@ -35,6 +35,7 @@ class SpadeWiseSessionHolder(
                 reduceMotion = saved.reduceMotion,
                 history = saved.matchHistory,
                 locale = saved.locale,
+                explanationLevel = saved.explanationLevel,
             )
         }
     }
@@ -60,6 +61,7 @@ class SpadeWiseSessionHolder(
             is AppIntent.SetFourColorDeck -> prefs.saveFourColorDeck(next.fourColorDeck)
             is AppIntent.SetReduceMotion -> prefs.saveReduceMotion(next.reduceMotion)
             is AppIntent.SetLocale -> prefs.saveLocale(next.locale)
+            is AppIntent.SetExplanationLevel -> prefs.saveExplanationLevel(next.explanationLevel)
             else -> Unit
         }
         if (next.matchHistory.size != prevHistorySize) {
@@ -68,7 +70,14 @@ class SpadeWiseSessionHolder(
     }
 
     private fun scheduleAutoStepIfNeeded(current: AppUiState, trickJustCompleted: Boolean = false) {
-        if (current.screen != AppScreen.TABLE || current.quizComparison != null) return
+        if (current.screen != AppScreen.TABLE ||
+            current.quizComparison != null ||
+            current.isDealingAnimationActive ||
+            current.pendingDeckAction != null ||
+            current.showMidGameRulesEditor
+        ) {
+            return
+        }
         val gs = current.gameState ?: return
         if (gs.phase != GamePhase.BIDDING && gs.phase != GamePhase.PLAYING) return
         val mode = current.seatModes.getOrElse(gs.currentPlayerIndex) { SeatControlMode.AI_OPPONENT }
@@ -83,7 +92,10 @@ class SpadeWiseSessionHolder(
                 val latest = controller.state
                 if (latest.screen == AppScreen.TABLE &&
                     latest.gameState === gs &&
-                    latest.quizComparison == null
+                    latest.quizComparison == null &&
+                    !latest.isDealingAnimationActive &&
+                    latest.pendingDeckAction == null &&
+                    !latest.showMidGameRulesEditor
                 ) {
                     onIntent(AppIntent.StepBotOrTutor)
                 }

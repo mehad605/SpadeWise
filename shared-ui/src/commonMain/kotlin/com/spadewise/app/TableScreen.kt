@@ -31,6 +31,7 @@ import com.spadewise.cards.ProceduralTableSurface
 import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
+import com.spadewise.engine.RuleChangeTiming
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.LocalSkinTokens
 
@@ -59,6 +60,7 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 TableTopBar(state = state, gs = gs, str = str, userSeat = userSeat, onIntent = onIntent)
+                RuleStatusBanners(state = state, gs = gs, str = str, onIntent = onIntent)
                 SpatialTableArena(
                     gs = gs,
                     userSeat = userSeat,
@@ -72,6 +74,68 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
             }
 
             TableOverlaysHost(state = state, gs = gs, names = names, str = str, onIntent = onIntent)
+        }
+    }
+}
+
+@Composable
+private fun RuleStatusBanners(state: AppUiState, gs: GameState, str: UiStrings, onIntent: (AppIntent) -> Unit) {
+    val skin = LocalSkinTokens.current
+    val banner = state.ruleChangeBanner
+    val hasPending = gs.pendingNextTrickRules != null || gs.pendingNextRoundRules != null
+    if (banner == null && !hasPending) return
+    val shape = RoundedCornerShape(skin.radii.chip)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = skin.spacing.xs),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.xxs),
+    ) {
+        if (banner != null) {
+            val timingTag = when (banner.diffs.firstOrNull()?.timing) {
+                RuleChangeTiming.NEXT_TRICK -> "NEXT TRICK"
+                RuleChangeTiming.NEXT_ROUND -> "NEXT ROUND"
+                else -> "IMMEDIATE"
+            }
+            Row(
+                modifier = Modifier
+                    .testTag("rule_change_banner")
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(skin.colors.surfaceRaised)
+                    .border(skin.sizes.strokeHairline, skin.colors.accentPrimary, shape)
+                    .padding(horizontal = skin.spacing.sm, vertical = skin.spacing.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    BasicText(
+                        text = "${str.rulesChangedTitle} ($timingTag)" +
+                            if (banner.adviceChanged) " · ${str.adviceUpdatedBadge}" else "",
+                        style = skin.typography.labelMedium.copy(color = skin.colors.accentPrimary),
+                    )
+                    BasicText(
+                        text = str.digits(banner.explanation.headline),
+                        style = skin.typography.bodySecondary.copy(color = skin.colors.textPrimary),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                SpadeSecondaryButton(
+                    text = str.closeBtn,
+                    onClick = { onIntent(AppIntent.DismissRuleChangeBanner) },
+                    tag = "btn_dismiss_rule_banner",
+                )
+            }
+        }
+        if (hasPending) {
+            val timingLabel = if (gs.pendingNextRoundRules != null) "NEXT ROUND" else "NEXT TRICK"
+            SpadePillBadge(
+                text = "${str.pendingRulesNotice}: $timingLabel",
+                containerColor = skin.colors.surfaceRaised,
+                contentColor = skin.colors.statusWarning,
+            )
         }
     }
 }
@@ -241,7 +305,7 @@ private fun PlayerHandSection(
                     fourColorDeck = state.fourColorDeck,
                     isPlayable = playable || gs.phase == GamePhase.BIDDING,
                     isSelected = state.selectedCard == card,
-                    isHighlightedBest = bestCard == card && playable,
+                    isHighlightedBest = (bestCard == card && playable) || card in state.highlightedStepCards,
                     reduceMotion = state.reduceMotion,
                     onClick = if (playable) {
                         { onIntent(AppIntent.TapHandCard(card)) }

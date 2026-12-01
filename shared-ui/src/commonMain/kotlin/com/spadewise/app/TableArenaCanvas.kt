@@ -220,12 +220,7 @@ private fun seatAngleRad(seat: Int, userSeat: Int, playerCount: Int): Double {
 }
 
 @Composable
-private fun CenterPhasePrompt(
-    gs: GameState,
-    names: List<String>,
-    state: AppUiState,
-    str: UiStrings,
-) {
+private fun CenterPhasePrompt(gs: GameState, names: List<String>, state: AppUiState, str: UiStrings) {
     val skin = LocalSkinTokens.current
     val turnName = names.getOrElse(gs.currentPlayerIndex) { str.seatPrefix }
     val phasePrompt = str.digits(
@@ -337,7 +332,7 @@ private fun DirectionalTrickCard(
             skin = skin,
             fourColorDeck = state.fourColorDeck,
             isPlayable = true,
-            isHighlightedBest = isWinning,
+            isHighlightedBest = isWinning || play.card in state.highlightedStepCards,
             reduceMotion = state.reduceMotion,
             modifier = Modifier.testTag("trick_card_${play.card.code}"),
         )

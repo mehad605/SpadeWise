@@ -4,12 +4,37 @@ import com.spadewise.engine.Card
 import com.spadewise.engine.GameAction
 import com.spadewise.engine.GameEndCondition
 import com.spadewise.engine.GameState
+import com.spadewise.engine.RuleChangePlan
+import com.spadewise.engine.RuleConflictKind
+import com.spadewise.engine.RuleDiffItem
+import com.spadewise.engine.RuleRepairAction
 import com.spadewise.engine.RuleSet
+import com.spadewise.explain.ExplanationLevel
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.explain.FormattedExplanation
+import com.spadewise.explain.LevelExplanation
 import com.spadewise.skins.SkinRegistry
 import com.spadewise.tutor.MoveReview
 import com.spadewise.tutor.TutorInsight
+
+/** Two distinct mid-round deck operations available from Table & Options menu. */
+enum class DeckActionKind {
+    RESHUFFLE_REMAINING,
+    REDEAL_ROUND,
+}
+
+/** Visual mode for the pre-hand shuffle and deal animation overlay. */
+enum class DealAnimationMode {
+    FULL_DEAL,
+    RESHUFFLE,
+}
+
+/** Dismissible banner summarizing mid-game rule changes, timing, and advice shifts. */
+data class RuleChangeBannerState(
+    val diffs: List<RuleDiffItem>,
+    val adviceChanged: Boolean,
+    val explanation: LevelExplanation,
+)
 
 /** Control mode assigned to each table seat (switchable mid-game). */
 enum class SeatControlMode(val label: String) {
@@ -98,6 +123,21 @@ data class AppUiState(
     val expandedReviewStep: Int? = null,
     val matchHistory: List<MatchRecord> = emptyList(),
     val lastCallStampText: String? = null,
+    val explanationLevel: ExplanationLevel = ExplanationLevel.QUICK,
+    val highlightedStepCards: Set<Card> = emptySet(),
+    val selectedMathStepIndex: Int? = null,
+    val showCheatCard: Boolean = false,
+    val showWorkedExample: Boolean = false,
+    val activeTooltipTermId: String? = null,
+    val lastTrickOutcome: LevelExplanation? = null,
+    val showMidGameRulesEditor: Boolean = false,
+    val midGameRuleDraft: RuleSet? = null,
+    val midGameRulePlan: RuleChangePlan? = null,
+    val ruleChangeBanner: RuleChangeBannerState? = null,
+    val pendingDeckAction: DeckActionKind? = null,
+    val isDealingAnimationActive: Boolean = false,
+    val dealAnimationNonce: Int = 0,
+    val dealAnimationMode: DealAnimationMode = DealAnimationMode.FULL_DEAL,
 ) {
     companion object {
         val DEFAULT_NAMES: List<String> = listOf("You", "North", "East", "West", "South", "Seat 6")
@@ -153,4 +193,19 @@ sealed interface AppIntent {
     data object OpenGlossary : AppIntent
     data object NavigateBack : AppIntent
     data object ReturnToSetup : AppIntent
+    data class SetExplanationLevel(val level: ExplanationLevel) : AppIntent
+    data class SelectMathStep(val stepIndex: Int?) : AppIntent
+    data object ToggleCheatCard : AppIntent
+    data object ToggleWorkedExample : AppIntent
+    data class OpenGlossaryTooltip(val termId: String?) : AppIntent
+    data object OpenMidGameRulesEditor : AppIntent
+    data object CloseMidGameRulesEditor : AppIntent
+    data class UpdateMidGameRuleDraft(val draft: RuleSet) : AppIntent
+    data class ApplyMidGameRules(val repairChoices: Map<RuleConflictKind, RuleRepairAction> = emptyMap()) : AppIntent
+    data object DismissRuleChangeBanner : AppIntent
+    data class RequestDeckAction(val kind: DeckActionKind) : AppIntent
+    data object CancelDeckAction : AppIntent
+    data object ConfirmDeckAction : AppIntent
+    data object CompleteDealAnimation : AppIntent
+    data object SkipDealAnimation : AppIntent
 }

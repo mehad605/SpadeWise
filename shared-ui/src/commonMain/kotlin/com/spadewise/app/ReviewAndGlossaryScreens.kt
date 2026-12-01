@@ -191,7 +191,12 @@ private fun ReviewMoveCard(
             style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
         )
         SpadeAnimatedReveal(visible = expanded, reduceMotion = state.reduceMotion) {
-            val formatted = ExplanationBuilder.format(review.insight, names, state.locale)
+            val formatted = ExplanationBuilder.format(
+                review.insight,
+                names,
+                state.locale,
+                level = state.explanationLevel,
+            )
             Column(verticalArrangement = Arrangement.spacedBy(skin.spacing.sm)) {
                 SpadeDivider()
                 BasicText(
@@ -301,6 +306,12 @@ fun GlossaryScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: M
                         text = entry.term,
                         style = skin.typography.sectionTitle.copy(color = skin.colors.accentPrimary),
                     )
+                    if (entry.oneSentenceTooltip != entry.summary) {
+                        BasicText(
+                            text = str.digits(entry.oneSentenceTooltip),
+                            style = skin.typography.labelMedium.copy(color = skin.colors.textPrimary),
+                        )
+                    }
                     BasicText(
                         text = entry.summary,
                         style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),

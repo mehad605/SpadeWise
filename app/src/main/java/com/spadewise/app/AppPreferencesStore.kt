@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.spadewise.explain.ExplanationLevel
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 import kotlinx.coroutines.flow.Flow
@@ -27,11 +28,15 @@ class AppPreferencesStore(private val context: Context) : PreferencesRepository 
         val loc = prefs[KEY_LOCALE]?.let { code ->
             ExplanationLocale.entries.firstOrNull { it.name == code }
         } ?: ExplanationLocale.EN
+        val level = prefs[KEY_EXPLANATION_LEVEL]?.let { code ->
+            ExplanationLevel.entries.firstOrNull { it.name == code }
+        } ?: ExplanationLevel.QUICK
         PersistedSettings(
             skinId = prefs[KEY_SKIN_ID] ?: SkinRegistry.defaultSkin.id,
             fourColorDeck = prefs[KEY_FOUR_COLOR] ?: false,
             reduceMotion = prefs[KEY_REDUCE_MOTION] ?: false,
             locale = loc,
+            explanationLevel = level,
             matchHistory = PreferencesRepository.decodeHistory(prefs[KEY_HISTORY].orEmpty()),
         )
     }
@@ -54,6 +59,10 @@ class AppPreferencesStore(private val context: Context) : PreferencesRepository 
         context.spadeWiseDataStore.edit { it[KEY_LOCALE] = locale.name }
     }
 
+    override suspend fun saveExplanationLevel(level: ExplanationLevel) {
+        context.spadeWiseDataStore.edit { it[KEY_EXPLANATION_LEVEL] = level.name }
+    }
+
     override suspend fun saveHistory(records: List<MatchRecord>) {
         context.spadeWiseDataStore.edit { it[KEY_HISTORY] = PreferencesRepository.encodeHistory(records) }
     }
@@ -63,6 +72,7 @@ class AppPreferencesStore(private val context: Context) : PreferencesRepository 
         private val KEY_FOUR_COLOR = booleanPreferencesKey("four_color_deck")
         private val KEY_REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         private val KEY_LOCALE = stringPreferencesKey("locale")
+        private val KEY_EXPLANATION_LEVEL = stringPreferencesKey("explanation_level")
         private val KEY_HISTORY = stringPreferencesKey("match_history")
     }
 }

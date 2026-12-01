@@ -1,5 +1,6 @@
 package com.spadewise.app
 
+import com.spadewise.explain.ExplanationLevel
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 
@@ -11,6 +12,7 @@ data class PersistedSettings(
     val fourColorDeck: Boolean = false,
     val reduceMotion: Boolean = false,
     val locale: ExplanationLocale = ExplanationLocale.EN,
+    val explanationLevel: ExplanationLevel = ExplanationLevel.QUICK,
     val matchHistory: List<MatchRecord> = emptyList(),
 )
 
@@ -23,6 +25,7 @@ interface PreferencesRepository {
     suspend fun saveFourColorDeck(enabled: Boolean)
     suspend fun saveReduceMotion(enabled: Boolean)
     suspend fun saveLocale(locale: ExplanationLocale)
+    suspend fun saveExplanationLevel(level: ExplanationLevel) {}
     suspend fun saveHistory(records: List<MatchRecord>)
 
     companion object {

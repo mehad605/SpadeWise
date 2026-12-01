@@ -88,11 +88,12 @@ object ExplanationBuilder {
         playerNames: List<String>,
         locale: ExplanationLocale = ExplanationLocale.EN,
         level: ExplanationLevel = ExplanationLevel.QUICK,
+        buildAllLevels: Boolean = true,
     ): FormattedExplanation {
         val bundle = TemplateCatalog.forLocale(locale)
         return when (insight) {
-            is CallInsight -> formatCall(insight, playerNames, bundle, locale, level)
-            is PlayInsight -> formatPlay(insight, playerNames, bundle, locale, level)
+            is CallInsight -> formatCall(insight, playerNames, bundle, locale, level, buildAllLevels)
+            is PlayInsight -> formatPlay(insight, playerNames, bundle, locale, level, buildAllLevels)
         }
     }
 
@@ -205,6 +206,7 @@ object ExplanationBuilder {
         bundle: TemplateBundle,
         locale: ExplanationLocale,
         level: ExplanationLevel,
+        buildAllLevels: Boolean,
     ): FormattedExplanation {
         val chosenEval = insight.callEvTable.first { it.call == insight.recommendedCall }
         val headline = TemplateCatalog.render(
@@ -252,15 +254,13 @@ object ExplanationBuilder {
             ExplanationLocale.ES -> "Sugerencia: Cantar ${insight.recommendedCall} ($makePct% · ~$exp1 bazas)"
             ExplanationLocale.EN -> "Coach tip: Call ${insight.recommendedCall} ($makePct% safe · ~$exp1 tricks)"
         }
-        val quick = QuickLevelFormatter.formatCall(insight, chosenEval, locale)
-        val explainNew = ExplainNewLevelFormatter.formatCall(insight, chosenEval, locale)
-        val tableMath = TableMathLevelFormatter.formatCall(insight, chosenEval, locale)
-        val quickFullText = (quick.bodyParagraphs + quick.actionLine).joinToString(" ")
-        val activeFullText = when (level) {
-            ExplanationLevel.QUICK -> quickFullText
-            ExplanationLevel.EXPLAIN_NEW -> (explainNew.bodyParagraphs + explainNew.actionLine).joinToString(" ")
-            ExplanationLevel.TABLE_MATH -> (tableMath.bodyParagraphs + tableMath.actionLine).joinToString(" ")
-        }
+        val pack = buildLevelPack(
+            level = level,
+            buildAllLevels = buildAllLevels,
+            buildQuick = { QuickLevelFormatter.formatCall(insight, chosenEval, locale) },
+            buildExplainNew = { ExplainNewLevelFormatter.formatCall(insight, chosenEval, locale) },
+            buildTableMath = { TableMathLevelFormatter.formatCall(insight, chosenEval, locale) },
+        )
         return FormattedExplanation(
             headline = headline,
             compactSummary = compact,
@@ -269,12 +269,12 @@ object ExplanationBuilder {
             cardEvRows = emptyList(),
             simpleTitle = simpleTitle,
             actionBadge = badge,
-            simpleReason = quickFullText,
+            simpleReason = pack.quickFullText,
             activeLevel = level,
-            quickView = quick,
-            explainNewView = explainNew,
-            tableMathView = tableMath,
-            mentionedTerms = GlossaryCatalog.findMentionedTerms(activeFullText, locale),
+            quickView = pack.quick,
+            explainNewView = pack.explainNew,
+            tableMathView = pack.tableMath,
+            mentionedTerms = GlossaryCatalog.findMentionedTerms(pack.activeFullText, locale),
         )
     }
 
@@ -284,6 +284,7 @@ object ExplanationBuilder {
         bundle: TemplateBundle,
         locale: ExplanationLocale,
         level: ExplanationLevel,
+        buildAllLevels: Boolean,
     ): FormattedExplanation {
         val bestEval = insight.topCandidates.first()
         val cardLabel = insight.recommendedCard.shortLabel
@@ -371,15 +372,13 @@ object ExplanationBuilder {
             ExplanationLocale.ES -> "Jugar $cardLabel"
             ExplanationLocale.EN -> "Play $cardLabel"
         }
-        val quick = QuickLevelFormatter.formatPlay(insight, playerNames, locale)
-        val explainNew = ExplainNewLevelFormatter.formatPlay(insight, playerNames, locale)
-        val tableMath = TableMathLevelFormatter.formatPlay(insight, locale)
-        val quickFullText = (quick.bodyParagraphs + quick.actionLine).joinToString(" ")
-        val activeFullText = when (level) {
-            ExplanationLevel.QUICK -> quickFullText
-            ExplanationLevel.EXPLAIN_NEW -> (explainNew.bodyParagraphs + explainNew.actionLine).joinToString(" ")
-            ExplanationLevel.TABLE_MATH -> (tableMath.bodyParagraphs + tableMath.actionLine).joinToString(" ")
-        }
+        val pack = buildLevelPack(
+            level = level,
+            buildAllLevels = buildAllLevels,
+            buildQuick = { QuickLevelFormatter.formatPlay(insight, playerNames, locale) },
+            buildExplainNew = { ExplainNewLevelFormatter.formatPlay(insight, playerNames, locale) },
+            buildTableMath = { TableMathLevelFormatter.formatPlay(insight, locale) },
+        )
         return FormattedExplanation(
             headline = headline,
             compactSummary = SimpleReasonFormatter.compactPlayTip(insight, cardLabel, winPct, locale),
@@ -388,13 +387,41 @@ object ExplanationBuilder {
             cardEvRows = cardRows,
             simpleTitle = simpleTitle,
             actionBadge = SimpleReasonFormatter.playBadge(insight, winPct, locale),
-            simpleReason = quickFullText,
+            simpleReason = pack.quickFullText,
             activeLevel = level,
-            quickView = quick,
-            explainNewView = explainNew,
-            tableMathView = tableMath,
-            mentionedTerms = GlossaryCatalog.findMentionedTerms(activeFullText, locale),
+            quickView = pack.quick,
+            explainNewView = pack.explainNew,
+            tableMathView = pack.tableMath,
+            mentionedTerms = GlossaryCatalog.findMentionedTerms(pack.activeFullText, locale),
         )
+    }
+
+    private class LevelPack(
+        val quick: LevelExplanation,
+        val explainNew: LevelExplanation?,
+        val tableMath: LevelExplanation?,
+        val quickFullText: String,
+        val activeFullText: String,
+    )
+
+    private inline fun buildLevelPack(
+        level: ExplanationLevel,
+        buildAllLevels: Boolean,
+        buildQuick: () -> LevelExplanation,
+        buildExplainNew: () -> LevelExplanation,
+        buildTableMath: () -> LevelExplanation,
+    ): LevelPack {
+        val quick = buildQuick()
+        val explainNew = if (buildAllLevels || level == ExplanationLevel.EXPLAIN_NEW) buildExplainNew() else null
+        val tableMath = if (buildAllLevels || level == ExplanationLevel.TABLE_MATH) buildTableMath() else null
+        val quickText = (quick.bodyParagraphs + quick.actionLine).joinToString(" ")
+        val active = when (level) {
+            ExplanationLevel.QUICK -> quick
+            ExplanationLevel.EXPLAIN_NEW -> explainNew ?: quick
+            ExplanationLevel.TABLE_MATH -> tableMath ?: quick
+        }
+        val activeText = (active.bodyParagraphs + active.actionLine).joinToString(" ")
+        return LevelPack(quick, explainNew, tableMath, quickText, activeText)
     }
 
     private fun toCardEvRow(eval: CardEvaluation, locale: ExplanationLocale): CardEvRow = CardEvRow(

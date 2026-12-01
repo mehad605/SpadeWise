@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,7 +34,7 @@ import androidx.compose.ui.platform.testTag
 import com.spadewise.engine.GameState
 import com.spadewise.skins.LocalSkinTokens
 
-/** Animated host for Scoreboard, Table Options sheet, and bottom-gliding Tutor "Why?" drawer. */
+/** Animated host for Scoreboard, Table Options sheet, Tutor "Why?" drawer, and feature overlays. */
 @Composable
 internal fun TableOverlaysHost(
     state: AppUiState,
@@ -92,6 +94,17 @@ internal fun TableOverlaysHost(
                 reduceMotion = state.reduceMotion,
                 onToggleDetailedMath = { onIntent(AppIntent.ToggleDetailedMath) },
                 onClose = { onIntent(AppIntent.ToggleTutorDrawer) },
+                explanationLevel = state.explanationLevel,
+                selectedStepIndex = state.selectedMathStepIndex,
+                showWorkedExample = state.showWorkedExample,
+                activeTooltipTermId = state.activeTooltipTermId,
+                lastTrickOutcome = state.lastTrickOutcome,
+                locale = state.locale,
+                onSelectLevel = { onIntent(AppIntent.SetExplanationLevel(it)) },
+                onSelectStep = { onIntent(AppIntent.SelectMathStep(it)) },
+                onToggleWorkedExample = { onIntent(AppIntent.ToggleWorkedExample) },
+                onOpenCheatCard = { onIntent(AppIntent.ToggleCheatCard) },
+                onToggleTooltip = { onIntent(AppIntent.OpenGlossaryTooltip(it)) },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -99,6 +112,56 @@ internal fun TableOverlaysHost(
                     .fillMaxHeight(0.82f),
             )
         }
+    }
+
+    TableSecondaryModals(state = state, gs = gs, str = str, onIntent = onIntent)
+}
+
+@Composable
+private fun TableSecondaryModals(state: AppUiState, gs: GameState, str: UiStrings, onIntent: (AppIntent) -> Unit) {
+    if (state.showCheatCard) {
+        ModalScrim(onDismiss = { onIntent(AppIntent.ToggleCheatCard) }) {
+            TableCheatCardOverlay(
+                locale = state.locale,
+                str = str,
+                onClose = { onIntent(AppIntent.ToggleCheatCard) },
+            )
+        }
+    }
+    if (state.showMidGameRulesEditor) {
+        val draft = state.midGameRuleDraft ?: gs.ruleSet
+        ModalScrim(onDismiss = { onIntent(AppIntent.CloseMidGameRulesEditor) }) {
+            MidGameRulesEditorOverlay(
+                draft = draft,
+                plan = state.midGameRulePlan,
+                locale = state.locale,
+                str = str,
+                onUpdateDraft = { onIntent(AppIntent.UpdateMidGameRuleDraft(it)) },
+                onApply = { repairs -> onIntent(AppIntent.ApplyMidGameRules(repairs)) },
+                onCancel = { onIntent(AppIntent.CloseMidGameRulesEditor) },
+            )
+        }
+    }
+    state.pendingDeckAction?.let { kind ->
+        ModalScrim(onDismiss = {}) {
+            DeckActionConfirmDialog(
+                kind = kind,
+                str = str,
+                onConfirm = { onIntent(AppIntent.ConfirmDeckAction) },
+                onCancel = { onIntent(AppIntent.CancelDeckAction) },
+            )
+        }
+    }
+    if (state.isDealingAnimationActive) {
+        ShuffleAndDealOverlay(
+            nonce = state.dealAnimationNonce,
+            playerCount = gs.ruleSet.playerCount,
+            mode = state.dealAnimationMode,
+            reduceMotion = state.reduceMotion,
+            str = str,
+            onComplete = { onIntent(AppIntent.CompleteDealAnimation) },
+            onSkip = { onIntent(AppIntent.SkipDealAnimation) },
+        )
     }
 }
 
@@ -186,7 +249,11 @@ internal fun TableOptionsSheet(
     modifier: Modifier = Modifier,
 ) {
     val skin = LocalSkinTokens.current
-    SpadePanel(modifier = modifier.testTag("table_options_sheet")) {
+    SpadePanel(
+        modifier = modifier
+            .testTag("table_options_sheet")
+            .verticalScroll(rememberScrollState()),
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -204,6 +271,14 @@ internal fun TableOptionsSheet(
         }
         SpadeDivider()
 
+        ExplanationLevelSelectorRow(
+            selectedLevel = state.explanationLevel,
+            str = str,
+            onSelect = { onIntent(AppIntent.SetExplanationLevel(it)) },
+        )
+
+        SpadeDivider()
+
         SpadeLabeledRow(label = str.languageTitle) {
             SpadeLanguageToggle(
                 locale = state.locale,
@@ -216,6 +291,44 @@ internal fun TableOptionsSheet(
             selectedSkinId = state.skinId,
             onSelect = { onIntent(AppIntent.SelectSkin(it)) },
         )
+
+        SpadeDivider()
+
+        SpadeSectionHeading(str.deckActionsTitle)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
+        ) {
+            SpadeSecondaryButton(
+                text = str.editRulesBtn,
+                onClick = { onIntent(AppIntent.OpenMidGameRulesEditor) },
+                tag = "btn_mid_game_rules",
+                modifier = Modifier.weight(1f),
+            )
+            SpadeSecondaryButton(
+                text = str.cheatCardBtn,
+                onClick = { onIntent(AppIntent.ToggleCheatCard) },
+                tag = "btn_menu_cheat_card",
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(skin.spacing.sm),
+        ) {
+            SpadeSecondaryButton(
+                text = str.reshuffleBtn,
+                onClick = { onIntent(AppIntent.RequestDeckAction(DeckActionKind.RESHUFFLE_REMAINING)) },
+                tag = "btn_deck_reshuffle",
+                modifier = Modifier.weight(1f),
+            )
+            SpadeSecondaryButton(
+                text = str.redealBtn,
+                onClick = { onIntent(AppIntent.RequestDeckAction(DeckActionKind.REDEAL_ROUND)) },
+                tag = "btn_deck_redeal",
+                modifier = Modifier.weight(1f),
+            )
+        }
 
         SpadeDivider()
 

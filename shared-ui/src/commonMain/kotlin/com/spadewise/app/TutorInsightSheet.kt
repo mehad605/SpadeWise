@@ -19,9 +19,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import com.spadewise.explain.CallEvRow
 import com.spadewise.explain.CardEvRow
+import com.spadewise.explain.ExplanationLevel
+import com.spadewise.explain.ExplanationLocale
 import com.spadewise.explain.ExplanationSection
 import com.spadewise.explain.ExplanationSectionKey
 import com.spadewise.explain.FormattedExplanation
+import com.spadewise.explain.LevelExplanation
 import com.spadewise.skins.LocalSkinTokens
 
 /**
@@ -38,6 +41,17 @@ fun TutorInsightDrawer(
     onToggleDetailedMath: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    explanationLevel: ExplanationLevel = ExplanationLevel.QUICK,
+    selectedStepIndex: Int? = null,
+    showWorkedExample: Boolean = false,
+    activeTooltipTermId: String? = null,
+    lastTrickOutcome: LevelExplanation? = null,
+    locale: ExplanationLocale = ExplanationLocale.EN,
+    onSelectLevel: (ExplanationLevel) -> Unit = {},
+    onSelectStep: (Int?) -> Unit = {},
+    onToggleWorkedExample: () -> Unit = {},
+    onOpenCheatCard: () -> Unit = {},
+    onToggleTooltip: (String?) -> Unit = {},
 ) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.sheet)
@@ -49,8 +63,7 @@ fun TutorInsightDrawer(
             .clip(shape)
             .background(skin.colors.surfaceOverlay)
             .border(width = skin.sizes.strokeMedium, color = skin.colors.borderStrong, shape = shape)
-            .padding(skin.spacing.lg)
-            .verticalScroll(rememberScrollState()),
+            .padding(skin.spacing.lg),
         verticalArrangement = Arrangement.spacedBy(skin.spacing.md),
     ) {
         Row(
@@ -69,15 +82,88 @@ fun TutorInsightDrawer(
             )
         }
 
+        ExplanationLevelSelectorRow(
+            selectedLevel = explanationLevel,
+            str = str,
+            onSelect = onSelectLevel,
+        )
+
+        TutorDrawerScrollBody(
+            explanation = explanation,
+            str = str,
+            showDetailedMath = showDetailedMath,
+            reduceMotion = reduceMotion,
+            onToggleDetailedMath = onToggleDetailedMath,
+            explanationLevel = explanationLevel,
+            selectedStepIndex = selectedStepIndex,
+            showWorkedExample = showWorkedExample,
+            activeTooltipTermId = activeTooltipTermId,
+            lastTrickOutcome = lastTrickOutcome,
+            locale = locale,
+            onSelectStep = onSelectStep,
+            onToggleWorkedExample = onToggleWorkedExample,
+            onOpenCheatCard = onOpenCheatCard,
+            onToggleTooltip = onToggleTooltip,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+@Composable
+private fun TutorDrawerScrollBody(
+    explanation: FormattedExplanation?,
+    str: UiStrings,
+    showDetailedMath: Boolean,
+    reduceMotion: Boolean,
+    onToggleDetailedMath: () -> Unit,
+    explanationLevel: ExplanationLevel,
+    selectedStepIndex: Int?,
+    showWorkedExample: Boolean,
+    activeTooltipTermId: String?,
+    lastTrickOutcome: LevelExplanation?,
+    locale: ExplanationLocale,
+    onSelectStep: (Int?) -> Unit,
+    onToggleWorkedExample: () -> Unit,
+    onOpenCheatCard: () -> Unit,
+    onToggleTooltip: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val skin = LocalSkinTokens.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.md),
+    ) {
+        if (lastTrickOutcome != null) {
+            LastTrickOutcomeSummary(outcome = lastTrickOutcome, str = str)
+        }
+
         if (explanation == null) {
             BasicText(
                 text = str.tutorEmptyHint,
                 style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
             )
-            return
+            return@Column
         }
 
-        SimpleTakeawayHero(explanation = explanation, str = str)
+        val levelView = explanation.viewFor(explanationLevel)
+        SimpleTakeawayHero(explanation = explanation, str = str, showReasonBody = levelView == null)
+
+        if (levelView != null) {
+            ActiveLevelExplanationCard(
+                levelExp = levelView,
+                selectedStepIndex = selectedStepIndex,
+                showWorkedExample = showWorkedExample,
+                locale = locale,
+                str = str,
+                activeTooltipTermId = activeTooltipTermId,
+                onSelectStep = onSelectStep,
+                onToggleWorkedExample = onToggleWorkedExample,
+                onOpenCheatCard = onOpenCheatCard,
+                onToggleTooltip = onToggleTooltip,
+            )
+        }
 
         val isPlayPhase = explanation.cardEvRows.isNotEmpty()
         if (isPlayPhase) {
@@ -135,11 +221,34 @@ fun TutorInsightDrawer(
 }
 
 @Composable
-private fun MathWalkthroughCard(
-    explanation: FormattedExplanation,
-    isPlayPhase: Boolean,
-    str: UiStrings,
-) {
+private fun LastTrickOutcomeSummary(outcome: LevelExplanation, str: UiStrings) {
+    val skin = LocalSkinTokens.current
+    val shape = RoundedCornerShape(skin.radii.chip)
+    Column(
+        modifier = Modifier
+            .testTag("last_trick_outcome_card")
+            .fillMaxWidth()
+            .clip(shape)
+            .background(skin.colors.surfaceInset)
+            .border(skin.sizes.strokeHairline, skin.colors.borderSubtle, shape)
+            .padding(skin.spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(skin.spacing.xxs),
+    ) {
+        BasicText(
+            text = "${str.lastTrickTitle}: ${str.digits(outcome.headline)}",
+            style = skin.typography.labelMedium.copy(color = skin.colors.accentPrimary),
+        )
+        outcome.bodyParagraphs.firstOrNull()?.let { firstLine ->
+            BasicText(
+                text = str.digits(firstLine),
+                style = skin.typography.bodySecondary.copy(color = skin.colors.textPrimary),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MathWalkthroughCard(explanation: FormattedExplanation, isPlayPhase: Boolean, str: UiStrings) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.chip)
     val isBn = str.digits("1") == "১"
@@ -208,7 +317,7 @@ private fun MathWalkthroughCard(
 }
 
 @Composable
-private fun SimpleTakeawayHero(explanation: FormattedExplanation, str: UiStrings) {
+private fun SimpleTakeawayHero(explanation: FormattedExplanation, str: UiStrings, showReasonBody: Boolean = true) {
     val skin = LocalSkinTokens.current
     val shape = RoundedCornerShape(skin.radii.chip)
     val badgeLower = explanation.actionBadge.lowercase()
@@ -245,14 +354,16 @@ private fun SimpleTakeawayHero(explanation: FormattedExplanation, str: UiStrings
                 )
             }
         }
-        BasicText(
-            text = str.quickTakeaway,
-            style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
-        )
-        BasicText(
-            text = str.digits(explanation.simpleReason),
-            style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
-        )
+        if (showReasonBody && explanation.simpleReason.isNotBlank()) {
+            BasicText(
+                text = str.quickTakeaway,
+                style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
+            )
+            BasicText(
+                text = str.digits(explanation.simpleReason),
+                style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
+            )
+        }
     }
 }
 

@@ -26,8 +26,21 @@ internal object SessionQuizAndReview {
             else -> current.playerNames
         }
         val namesSlice = updatedNames.take(current.ruleSet.playerCount)
-        val formatted = current.activeInsight?.let { ExplanationBuilder.format(it, namesSlice, locale) }
-        return current.copy(locale = locale, playerNames = updatedNames, activeExplanation = formatted)
+        val formatted = if (current.learningMode == LearningMode.QUIZ && current.quizComparison == null) {
+            null
+        } else {
+            current.activeInsight?.let {
+                ExplanationBuilder.format(it, namesSlice, locale, level = current.explanationLevel)
+            }
+        }
+        val withNames = current.copy(locale = locale, playerNames = updatedNames)
+        val trickOutcome = withNames.gameState?.let {
+            SessionRulesAndDeckOps.computeLastTrickOutcome(it, namesSlice, withNames)
+        }
+        return withNames.copy(
+            activeExplanation = formatted,
+            lastTrickOutcome = trickOutcome,
+        )
     }
 
     fun buildCallStamp(action: GameAction, names: List<String>, current: AppUiState): String? = when (action) {
@@ -57,7 +70,7 @@ internal object SessionQuizAndReview {
         val bestEv = insight.callEvTable.first { it.call == insight.recommendedCall }.expectedScore
         val userEv = insight.callEvTable.firstOrNull { it.call == call }?.expectedScore ?: bestEv
         val names = current.playerNames.take(current.ruleSet.playerCount)
-        val formatted = ExplanationBuilder.format(insight, names, current.locale)
+        val formatted = ExplanationBuilder.format(insight, names, current.locale, level = current.explanationLevel)
         return current.copy(
             activeInsight = insight,
             activeExplanation = formatted,
@@ -84,7 +97,7 @@ internal object SessionQuizAndReview {
         val bestEv = insight.topCandidates.first().expectedScore
         val userEv = insight.topCandidates.firstOrNull { it.card == card }?.expectedScore ?: (bestEv - 0.5)
         val names = current.playerNames.take(current.ruleSet.playerCount)
-        val formatted = ExplanationBuilder.format(insight, names, current.locale)
+        val formatted = ExplanationBuilder.format(insight, names, current.locale, level = current.explanationLevel)
         return current.copy(
             selectedCard = card,
             activeInsight = insight,

@@ -42,7 +42,7 @@ class AppFuzzTest {
         val rng = DeterministicRng(0xF022_0000L + gameIdx * 97L)
         val n = 2 + (gameIdx % 5)
         val rules = buildFuzzRules(gameIdx, n)
-        val controller = GameSessionController(tutorEngine = fastTutor)
+        val controller = GameSessionController(tutorEngine = fastTutor, animateDeals = false)
         configureMatch(controller, gameIdx, rules, rng)
         var dispatched = 8L
         var safety = 0
@@ -201,8 +201,8 @@ class AppFuzzTest {
                 roundsPlayed = 3,
             ),
         )
-        val encoded = AppPreferencesStore.encodeHistory(sample)
-        assertEquals(sample, AppPreferencesStore.decodeHistory(encoded))
-        assertEquals(emptyList<MatchRecord>(), AppPreferencesStore.decodeHistory(""))
+        val encoded = PreferencesRepository.encodeHistory(sample)
+        assertEquals(sample, PreferencesRepository.decodeHistory(encoded))
+        assertEquals(emptyList<MatchRecord>(), PreferencesRepository.decodeHistory(""))
     }
 }

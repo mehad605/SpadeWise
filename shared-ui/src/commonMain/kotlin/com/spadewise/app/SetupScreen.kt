@@ -214,6 +214,12 @@ private fun LearningModeCard(state: AppUiState, str: UiStrings, onIntent: (AppIn
                 style = skin.typography.bodySecondary.copy(color = skin.colors.textSecondary),
             )
         }
+        SpadeDivider()
+        ExplanationLevelSelectorRow(
+            selectedLevel = state.explanationLevel,
+            str = str,
+            onSelect = { onIntent(AppIntent.SetExplanationLevel(it)) },
+        )
     }
 }
 

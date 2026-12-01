@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.spadewise.engine.GameEndCondition
 import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
@@ -54,6 +55,7 @@ class AppUiFlowAndSkinScreenshotTest {
                 reduceMotion = true,
                 learningMode = LearningMode.COACH,
             ),
+            animateDeals = false,
         )
         var uiState by mutableStateOf(controller.state)
 
@@ -146,6 +148,7 @@ class AppUiFlowAndSkinScreenshotTest {
                 reduceMotion = true,
                 learningMode = LearningMode.COACH,
             ),
+            animateDeals = false,
         )
 
         // Prepare realistic states for all 4 screens + expanded Tutor sheet
@@ -217,6 +220,7 @@ class AppUiFlowAndSkinScreenshotTest {
                 reduceMotion = true,
                 learningMode = LearningMode.COACH,
             ),
+            animateDeals = false,
         )
         var uiState by mutableStateOf(controller.state)
         composeRule.setContent {
@@ -281,7 +285,7 @@ class AppUiFlowAndSkinScreenshotTest {
         composeRule.onNodeWithTag("btn_why_tutor").performClick()
         composeRule.waitForIdle()
         saveShot(File(outDir, "bn_tutor_play.png"))
-        composeRule.onNodeWithTag("btn_toggle_detailed_math").performClick()
+        composeRule.onNodeWithTag("btn_toggle_detailed_math").performScrollTo().performClick()
         composeRule.waitForIdle()
         saveShot(File(outDir, "bn_tutor_play_math.png"))
         composeRule.onNodeWithTag("btn_close_tutor_drawer").performClick()

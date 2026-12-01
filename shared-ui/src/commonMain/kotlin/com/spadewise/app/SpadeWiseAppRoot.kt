@@ -50,7 +50,14 @@ fun SpadeWiseAppRoot(state: AppUiState, onIntent: (AppIntent) -> Unit) {
             baseSkin
         }
     }
-    val hasOverlay = state.tutorDrawerExpanded || state.showScoreboard || state.showTableMenu
+    val hasOverlay = state.tutorDrawerExpanded ||
+        state.showScoreboard ||
+        state.showTableMenu ||
+        state.showMidGameRulesEditor ||
+        state.showCheatCard ||
+        state.pendingDeckAction != null ||
+        state.activeTooltipTermId != null ||
+        state.isDealingAnimationActive
 
     CompositionLocalProvider(LocalSkinTokens provides effectiveSkin) {
         PlatformBackHandler(enabled = state.screen != AppScreen.SETUP || hasOverlay) {

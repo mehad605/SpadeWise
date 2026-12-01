@@ -6,7 +6,9 @@ import com.spadewise.engine.GameAction
 import com.spadewise.engine.GameEngine
 import com.spadewise.engine.GamePhase
 import com.spadewise.engine.GameState
+import com.spadewise.engine.RuleSet
 import com.spadewise.explain.ExplanationBuilder
+import com.spadewise.explain.ExplanationLevel
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 import com.spadewise.tutor.CallInsight
@@ -26,6 +28,7 @@ import com.spadewise.tutor.TutorInsight
 class GameSessionController(
     private val tutorEngine: TutorEngine = TutorEngine(),
     initialState: AppUiState = AppUiState(),
+    private val animateDeals: Boolean = true,
 ) {
     private var _state: AppUiState = initialState
 
@@ -46,20 +49,67 @@ class GameSessionController(
         reduceMotion: Boolean,
         history: List<MatchRecord>,
         locale: ExplanationLocale = ExplanationLocale.EN,
+        explanationLevel: ExplanationLevel = ExplanationLevel.QUICK,
     ): AppUiState {
         val withPrefs = _state.copy(
             skinId = SkinRegistry.findById(skinId).id,
             fourColorDeck = fourColorDeck,
             reduceMotion = reduceMotion,
             matchHistory = history,
+            explanationLevel = explanationLevel,
         )
         _state = SessionQuizAndReview.reformatForLocale(withPrefs, locale)
         return _state
     }
 
-    private fun reduce(current: AppUiState, intent: AppIntent): AppUiState = reduceSettingsIntent(current, intent)
-        ?: reduceGameplayIntent(current, intent)
-        ?: reduceNavigationIntent(current, intent)
+    private fun reduce(current: AppUiState, intent: AppIntent): AppUiState {
+        if (current.isDealingAnimationActive && SessionRulesAndDeckOps.isLockedDuringDeal(intent)) {
+            return current
+        }
+        return reduceDealAndLevelIntent(current, intent)
+            ?: reduceSettingsIntent(current, intent)
+            ?: reduceRulesAndDeckIntent(current, intent)
+            ?: reduceGameplayIntent(current, intent)
+            ?: reduceNavigationIntent(current, intent)
+    }
+
+    private fun reduceDealAndLevelIntent(current: AppUiState, intent: AppIntent): AppUiState? = when (intent) {
+        AppIntent.CompleteDealAnimation, AppIntent.SkipDealAnimation -> {
+            if (!current.isDealingAnimationActive) {
+                current
+            } else {
+                refreshInsightIfNeeded(current.copy(isDealingAnimationActive = false))
+            }
+        }
+        is AppIntent.SetExplanationLevel -> updateExplanationLevel(current, intent.level)
+        is AppIntent.SelectMathStep -> SessionRulesAndDeckOps.selectMathStep(current, intent.stepIndex)
+        AppIntent.ToggleCheatCard -> current.copy(showCheatCard = !current.showCheatCard, showTableMenu = false)
+        AppIntent.ToggleWorkedExample -> current.copy(showWorkedExample = !current.showWorkedExample)
+        is AppIntent.OpenGlossaryTooltip -> current.copy(activeTooltipTermId = intent.termId)
+        else -> null
+    }
+
+    private fun reduceRulesAndDeckIntent(current: AppUiState, intent: AppIntent): AppUiState? = when (intent) {
+        AppIntent.OpenMidGameRulesEditor -> SessionRulesAndDeckOps.openMidGameRulesEditor(current)
+        AppIntent.CloseMidGameRulesEditor ->
+            current.copy(showMidGameRulesEditor = false, midGameRuleDraft = null, midGameRulePlan = null)
+        is AppIntent.UpdateMidGameRuleDraft -> SessionRulesAndDeckOps.updateDraft(current, intent.draft)
+        is AppIntent.ApplyMidGameRules -> SessionRulesAndDeckOps.applyRules(
+            current = current,
+            repairChoices = intent.repairChoices,
+            animateDeals = animateDeals,
+            refreshInsight = ::refreshInsightIfNeeded,
+        )
+        AppIntent.DismissRuleChangeBanner -> current.copy(ruleChangeBanner = null)
+        is AppIntent.RequestDeckAction -> SessionRulesAndDeckOps.requestDeckAction(current, intent.kind)
+        AppIntent.CancelDeckAction -> current.copy(pendingDeckAction = null)
+        AppIntent.ConfirmDeckAction -> SessionRulesAndDeckOps.confirmDeckAction(
+            current = current,
+            animateDeals = animateDeals,
+            refreshInsight = ::refreshInsightIfNeeded,
+        )
+        else -> null
+    }
 
     private fun reduceSettingsIntent(current: AppUiState, intent: AppIntent): AppUiState? = when (intent) {
         is AppIntent.SelectSkin -> current.copy(skinId = SkinRegistry.findById(intent.skinId).id)
@@ -106,12 +156,45 @@ class GameSessionController(
             showDetailedMath = false,
             showScoreboard = false,
             showTableMenu = false,
+            showMidGameRulesEditor = false,
+            pendingDeckAction = null,
+            showCheatCard = false,
+            isDealingAnimationActive = false,
             quizComparison = null,
         )
         else -> current
     }
 
-    private fun updateRuleSet(current: AppUiState, newRuleSet: com.spadewise.engine.RuleSet): AppUiState = current.copy(
+    private fun updateExplanationLevel(current: AppUiState, level: ExplanationLevel): AppUiState {
+        val names = activeNames(current)
+        val noLeak = current.learningMode == LearningMode.QUIZ && current.quizComparison == null
+        val reformattedExp = if (noLeak) {
+            null
+        } else {
+            current.activeInsight?.let {
+                ExplanationBuilder.format(
+                    it,
+                    names,
+                    current.locale,
+                    level = level,
+                    buildAllLevels = current.tutorDrawerExpanded,
+                )
+            }
+        }
+        val next = current.copy(
+            explanationLevel = level,
+            selectedMathStepIndex = null,
+            highlightedStepCards = emptySet(),
+            activeTooltipTermId = null,
+            activeExplanation = reformattedExp,
+        )
+        val trickOutcome = next.gameState?.let {
+            SessionRulesAndDeckOps.computeLastTrickOutcome(it, names, next)
+        }
+        return next.copy(lastTrickOutcome = trickOutcome)
+    }
+
+    private fun updateRuleSet(current: AppUiState, newRuleSet: RuleSet): AppUiState = current.copy(
         ruleSet = newRuleSet,
         userSeatIndex = current.userSeatIndex.coerceIn(0, newRuleSet.playerCount - 1),
     )
@@ -126,7 +209,11 @@ class GameSessionController(
         if (seat !in current.seatModes.indices) return current
         val updated = current.seatModes.toMutableList().apply { this[seat] = mode }
         val next = current.copy(seatModes = updated, quizComparison = null)
-        return if (next.screen == AppScreen.TABLE && next.gameState != null) refreshInsightIfNeeded(next) else next
+        return if (next.screen == AppScreen.TABLE && next.gameState != null && !next.isDealingAnimationActive) {
+            refreshInsightIfNeeded(next)
+        } else {
+            next
+        }
     }
 
     private fun selectUserSeat(current: AppUiState, seat: Int): AppUiState {
@@ -137,30 +224,52 @@ class GameSessionController(
     }
 
     private fun updateLearningMode(current: AppUiState, mode: LearningMode): AppUiState {
-        val next = current.copy(learningMode = mode, quizComparison = null)
-        return if (next.screen == AppScreen.TABLE && next.gameState != null) refreshInsightIfNeeded(next) else next
+        val next = current.copy(
+            learningMode = mode,
+            quizComparison = null,
+            activeInsight = null,
+            activeExplanation = null,
+            highlightedStepCards = emptySet(),
+            selectedMathStepIndex = null,
+        )
+        return if (next.screen == AppScreen.TABLE && next.gameState != null && !next.isDealingAnimationActive) {
+            refreshInsightIfNeeded(next)
+        } else {
+            next
+        }
     }
 
     private fun startMatch(current: AppUiState): AppUiState {
         val initial = GameEngine.newMatch(current.ruleSet, current.seed)
         val started = current.copy(
             screen = AppScreen.TABLE,
+            ruleSet = initial.ruleSet,
             gameState = initial,
             initialMatchState = initial,
             recordedActions = emptyList(),
             selectedCard = null,
             activeInsight = null,
             activeExplanation = null,
+            highlightedStepCards = emptySet(),
+            selectedMathStepIndex = null,
             tutorDrawerExpanded = false,
             showDetailedMath = false,
             showScoreboard = false,
             showTableMenu = false,
+            showMidGameRulesEditor = false,
+            pendingDeckAction = null,
+            showCheatCard = false,
+            ruleChangeBanner = null,
+            lastTrickOutcome = null,
             quizComparison = null,
             reviewItems = emptyList(),
             expandedReviewStep = null,
             lastCallStampText = null,
+            isDealingAnimationActive = animateDeals,
+            dealAnimationNonce = if (animateDeals) current.dealAnimationNonce + 1 else current.dealAnimationNonce,
+            dealAnimationMode = DealAnimationMode.FULL_DEAL,
         )
-        return refreshInsightIfNeeded(started)
+        return if (animateDeals) started else refreshInsightIfNeeded(started)
     }
 
     private fun handleUserCall(current: AppUiState, call: Int): AppUiState {
@@ -239,20 +348,42 @@ class GameSessionController(
     }
 
     private fun toggleTutorDrawer(current: AppUiState): AppUiState {
-        if (current.tutorDrawerExpanded) return current.copy(tutorDrawerExpanded = false, showDetailedMath = false)
-        val gs = current.gameState
+        if (current.tutorDrawerExpanded) {
+            return current.copy(
+                tutorDrawerExpanded = false,
+                showDetailedMath = false,
+                activeTooltipTermId = null,
+            )
+        }
         val clean = current.copy(showTableMenu = false, showScoreboard = false)
+        if (clean.learningMode == LearningMode.QUIZ && clean.quizComparison == null) {
+            return clean.copy(activeInsight = null, activeExplanation = null, tutorDrawerExpanded = true)
+        }
+        val gs = clean.gameState
         if (gs == null || (gs.phase != GamePhase.BIDDING && gs.phase != GamePhase.PLAYING)) {
             return clean.copy(tutorDrawerExpanded = true)
         }
-        if (clean.activeExplanation != null) return clean.copy(tutorDrawerExpanded = true)
+        val staleOrMissing = clean.activeExplanation == null ||
+            clean.activeExplanation.viewFor(clean.explanationLevel)?.level != clean.explanationLevel
+        if (!staleOrMissing) return clean.copy(tutorDrawerExpanded = true)
         val seat = if (seatModeFor(clean, gs.currentPlayerIndex) != SeatControlMode.AI_OPPONENT) {
             gs.currentPlayerIndex
         } else {
             clean.userSeatIndex.coerceIn(0, gs.ruleSet.playerCount - 1)
         }
-        val insight = computeInsightForView(GameEngine.publicView(gs, seat), decisionSeed(clean, gs))
-        val formatted = insight?.let { ExplanationBuilder.format(it, activeNames(clean), clean.locale) }
+        val insight = clean.activeInsight ?: computeInsightForView(
+            GameEngine.publicView(gs, seat),
+            decisionSeed(clean, gs),
+        )
+        val formatted = insight?.let {
+            ExplanationBuilder.format(
+                it,
+                activeNames(clean),
+                clean.locale,
+                level = clean.explanationLevel,
+                buildAllLevels = true,
+            )
+        }
         return clean.copy(
             activeInsight = insight ?: clean.activeInsight,
             activeExplanation = formatted ?: clean.activeExplanation,
@@ -264,7 +395,15 @@ class GameSessionController(
         val gs = current.gameState ?: return current
         if (gs.phase != GamePhase.ROUND_OVER) return current
         val next = applyGameAction(current, GameAction.StartNextRound, insight = null)
-        return refreshInsightIfNeeded(next)
+        val dealActive = animateDeals && next.gameState?.phase != GamePhase.MATCH_OVER
+        val updated = next.copy(
+            highlightedStepCards = emptySet(),
+            selectedMathStepIndex = null,
+            isDealingAnimationActive = dealActive,
+            dealAnimationNonce = if (dealActive) next.dealAnimationNonce + 1 else next.dealAnimationNonce,
+            dealAnimationMode = DealAnimationMode.FULL_DEAL,
+        )
+        return if (dealActive) updated else refreshInsightIfNeeded(updated)
     }
 
     private fun openReview(current: AppUiState): AppUiState {
@@ -296,6 +435,12 @@ class GameSessionController(
             screen = if (current.gameState != null) AppScreen.TABLE else AppScreen.SETUP,
         )
         AppScreen.TABLE -> when {
+            current.isDealingAnimationActive -> current
+            current.pendingDeckAction != null -> current.copy(pendingDeckAction = null)
+            current.showMidGameRulesEditor ->
+                current.copy(showMidGameRulesEditor = false, midGameRuleDraft = null, midGameRulePlan = null)
+            current.showCheatCard -> current.copy(showCheatCard = false)
+            current.activeTooltipTermId != null -> current.copy(activeTooltipTermId = null)
             current.tutorDrawerExpanded -> current.copy(tutorDrawerExpanded = false, showDetailedMath = false)
             current.showTableMenu -> current.copy(showTableMenu = false)
             current.showScoreboard -> current.copy(showScoreboard = false)
@@ -306,31 +451,65 @@ class GameSessionController(
     private fun applyGameAction(current: AppUiState, action: GameAction, insight: TutorInsight?): AppUiState {
         val gs = current.gameState ?: return current
         val nextGs = GameEngine.apply(gs, action)
-        val names = activeNames(current)
+        val names = current.playerNames.take(nextGs.ruleSet.playerCount)
         val stamp = SessionQuizAndReview.buildCallStamp(action, names, current)
-        val formatted = insight?.let { ExplanationBuilder.format(it, names, current.locale) }
-            ?: current.activeExplanation
+        val formatted = when {
+            insight == null -> current.activeExplanation
+            insight === current.activeInsight && current.activeExplanation != null -> current.activeExplanation
+            else -> ExplanationBuilder.format(
+                insight,
+                names,
+                current.locale,
+                level = current.explanationLevel,
+                buildAllLevels = current.tutorDrawerExpanded,
+            )
+        }
         val updatedHistory = SessionQuizAndReview.appendMatchRecordIfFinished(current, gs, nextGs)
+        val trickOutcome = if (nextGs.completedTricks.size > gs.completedTricks.size) {
+            SessionRulesAndDeckOps.computeLastTrickOutcome(nextGs, names, current)
+        } else if (action == GameAction.StartNextRound) {
+            null
+        } else {
+            current.lastTrickOutcome
+        }
         val updated = current.copy(
+            ruleSet = nextGs.ruleSet,
             gameState = nextGs,
             recordedActions = current.recordedActions + action,
             selectedCard = null,
+            highlightedStepCards = emptySet(),
+            selectedMathStepIndex = null,
             activeInsight = insight ?: current.activeInsight,
             activeExplanation = formatted,
             lastCallStampText = stamp,
+            lastTrickOutcome = trickOutcome,
             matchHistory = updatedHistory,
         )
         return refreshInsightIfNeeded(updated)
     }
 
     private fun refreshInsightIfNeeded(current: AppUiState): AppUiState {
+        if (current.learningMode == LearningMode.QUIZ && current.quizComparison == null) {
+            return current.copy(
+                activeInsight = null,
+                activeExplanation = null,
+                highlightedStepCards = emptySet(),
+                selectedMathStepIndex = null,
+            )
+        }
         val gs = current.gameState ?: return current
         if (gs.phase != GamePhase.BIDDING && gs.phase != GamePhase.PLAYING) return current
         val seat = gs.currentPlayerIndex
         if (seatModeFor(current, seat) == SeatControlMode.HUMAN && current.learningMode == LearningMode.COACH) {
             val view = GameEngine.publicView(gs, seat)
             val insight = computeInsightForView(view, decisionSeed(current, gs)) ?: return current
-            val formatted = ExplanationBuilder.format(insight, activeNames(current), current.locale)
+            val formatted = ExplanationBuilder.format(
+                insight,
+                activeNames(current),
+                current.locale,
+                level = current.explanationLevel,
+                buildAllLevels = current.tutorDrawerExpanded,
+            )
             return current.copy(activeInsight = insight, activeExplanation = formatted)
         }
         return current

@@ -66,7 +66,8 @@ internal object QuickLevelFormatter {
                 } else {
                     "$winnerName won trick ${trick.trickNumber} with $winLabel over $leadCard."
                 }
-                val s2 = "$winnerName leads the next trick first."
+                val leadVerb = if (winnerName.equals("You", ignoreCase = true)) "lead" else "leads"
+                val s2 = "$winnerName $leadVerb the next trick first."
                 LevelExplanation(
                     level = ExplanationLevel.QUICK,
                     headline = s1,
@@ -87,7 +88,7 @@ internal object QuickLevelFormatter {
         val timingEn = when (first?.timing) {
             RuleChangeTiming.NEXT_TRICK -> "from the next trick"
             RuleChangeTiming.NEXT_ROUND -> "from the next round"
-            else -> "right now"
+            else -> "now"
         }
         val timingBn = when (first?.timing) {
             RuleChangeTiming.NEXT_TRICK -> "পরের হাত থেকে"
@@ -156,9 +157,9 @@ internal object QuickLevelFormatter {
             insight.guaranteedTricks >= rec && rec > 0 ->
                 "Call $rec because your top Spades make $rec tricks safe."
             spades.isEmpty() ->
-                "Call $rec because zero Spades leaves your side cards open to trumping."
+                "Call $rec because zero Spades leaves your side cards at risk of trumping."
             makePct >= 70 ->
-                "Call $rec because it fits your hand with low risk of missing your bid."
+                "Call $rec because it matches your hand with low risk of missing your bid."
             else ->
                 "Call $rec because it balances trick gains against losing points."
         }
@@ -190,7 +191,8 @@ internal object QuickLevelFormatter {
             return "Your lone ${singletonKing.shortLabel} loses if a rival holds the Ace or Spades."
         }
         val expWhole = insight.expectedTricks.roundToInt()
-        return "Expect around $expWhole tricks total from your hand."
+        val trickWord = if (expWhole == 1) "trick" else "tricks"
+        return "Expect around $expWhole $trickWord total from your hand."
     }
 
     private fun formatPlayEn(insight: PlayInsight, playerNames: List<String>): LevelExplanation {
@@ -200,27 +202,68 @@ internal object QuickLevelFormatter {
         val hand = insight.viewerHand
 
         if (insight.legalCards.size == 1) {
-            val lead = insight.leadSuit
-            val s1 = when {
-                lead != null && card.suit == lead && insight.viewerHand.count { it.suit == lead } > 1 ->
-                    "Only $cardStr is legal because rules require beating the top card."
-                lead != null && card.suit == lead ->
-                    "Only $cardStr is legal because you must match the led suit."
-                lead != null && card.suit.isTrump && !lead.isTrump ->
-                    "Only $cardStr is legal because rules require trumping with a Spade."
-                else ->
-                    "Only $cardStr is the last card left in your hand."
-            }
-            val s2 = callStatusShortEn(ctx.tricksNeededToMake, ctx.overtrickHeadroom, ctx.myCall)
-            val action = "Play $cardStr because it is your only legal card."
-            return LevelExplanation(ExplanationLevel.QUICK, "Play $cardStr", listOf(s1, s2), action)
+            return formatSingleLegalCardPlayEn(
+                card,
+                insight.leadSuit,
+                hand,
+                ctx.tricksNeededToMake,
+                ctx.overtrickHeadroom,
+                ctx.myCall,
+            )
         }
 
         val sentence1 = buildPlayCoreSentenceEn(insight, card, hand, playerNames)
         val sentence2 = callStatusShortEn(ctx.tricksNeededToMake, ctx.overtrickHeadroom, ctx.myCall)
-        val action = when {
+        val action = buildPlayActionLineEn(insight, card, hand)
+        return LevelExplanation(
+            level = ExplanationLevel.QUICK,
+            headline = "Play $cardStr",
+            bodyParagraphs = listOf(sentence1, sentence2),
+            actionLine = action,
+        )
+    }
+
+    private fun formatSingleLegalCardPlayEn(
+        card: Card,
+        lead: Suit?,
+        hand: List<Card>,
+        tricksNeededToMake: Int,
+        overtrickHeadroom: Int,
+        myCall: Int,
+    ): LevelExplanation {
+        val cardStr = card.shortLabel
+        val s1 = when {
+            lead != null && card.suit == lead && hand.count { it.suit == lead } > 1 ->
+                "Only $cardStr is legal because rules require beating the top card."
+            lead != null && card.suit == lead ->
+                "Only $cardStr is legal because you must play ${lead.displayName}, the suit played first."
+            lead != null && card.suit.isTrump && !lead.isTrump ->
+                "Only $cardStr is legal because rules require trumping with a Spade."
+            else ->
+                "Only $cardStr is the last card left in your hand."
+        }
+        val s2 = callStatusShortEn(tricksNeededToMake, overtrickHeadroom, myCall)
+        return LevelExplanation(
+            level = ExplanationLevel.QUICK,
+            headline = "Play $cardStr",
+            bodyParagraphs = listOf(s1, s2),
+            actionLine = "Play $cardStr because it is your only legal card.",
+        )
+    }
+
+    private fun buildPlayActionLineEn(insight: PlayInsight, card: Card, hand: List<Card>): String {
+        val cardStr = card.shortLabel
+        val ctx = insight.callContext
+        val isSingletonLead = insight.currentTrickPlays.isEmpty() &&
+            card.rank == Rank.KING &&
+            hand.count { it.suit == card.suit } == 1 &&
+            !card.suit.isTrump &&
+            hand.any { it.suit.isTrump }
+        return when {
             insight.isRecommendedWinGuaranteed ->
                 "Play $cardStr because no remaining card can beat it."
+            isSingletonLead ->
+                "Play $cardStr because clearing ${card.suit.displayName} lets your Spades win tricks later."
             insight.recommendedWinProbability < 0.25 ->
                 "Play $cardStr because saving stronger cards helps win later tricks."
             card.suit.isTrump && insight.leadSuit != null && !insight.leadSuit!!.isTrump ->
@@ -230,12 +273,6 @@ internal object QuickLevelFormatter {
             else ->
                 "Play $cardStr because it gives the best chance to make ${ctx.myCall}."
         }
-        return LevelExplanation(
-            level = ExplanationLevel.QUICK,
-            headline = "Play $cardStr",
-            bodyParagraphs = listOf(sentence1, sentence2),
-            actionLine = action,
-        )
     }
 
     private fun buildPlayCoreSentenceEn(
@@ -258,28 +295,36 @@ internal object QuickLevelFormatter {
                 "$rival has zero ${card.suit.displayName}, so they can trump this suit."
             }
             trick.isEmpty() && card.rank == Rank.KING && sameSuitCount == 1 && !card.suit.isTrump ->
-                "Your lone $cardStr loses if a rival still holds the Ace."
+                "Your lone $cardStr loses to the Ace now and clears ${card.suit.displayName}."
             leadSuit != null && card.suit.isTrump && !leadSuit.isTrump -> {
                 val winCard = GameEngine.determineTrickWinner(trick).card.shortLabel
                 "You have zero ${leadSuit.displayName}, so $cardStr trumps $winCard."
             }
             insight.recommendedWinProbability < 0.25 -> {
                 val strong = hand.filter { it != card }.maxByOrNull { it.rank.strength }?.shortLabel ?: "top cards"
-                "Dropping $cardStr keeps stronger cards like $strong for later tricks."
+                "Playing low $cardStr keeps stronger cards like $strong for later tricks."
             }
-            trick.isEmpty() ->
-                "Leading $cardStr from your $sameSuitCount ${card.suit.displayName} tests the table."
+            trick.isEmpty() -> {
+                val sLabel = if (sameSuitCount == 1) card.suit.displayName.dropLast(1) else card.suit.displayName
+                "Leading $cardStr from your $sameSuitCount $sLabel pushes rivals to spend high cards."
+            }
             else -> {
                 val winCard = GameEngine.determineTrickWinner(trick).card.shortLabel
-                "$cardStr competes cleanly against $winCard on the table right now."
+                "$cardStr competes cleanly against $winCard on the table now."
             }
         }
     }
 
     private fun callStatusShortEn(needed: Int, headroom: Int, myCall: Int): String = when {
-        needed > 0 -> "You still need $needed more tricks to reach your call of $myCall."
+        needed > 0 -> {
+            val word = if (needed == 1) "trick" else "tricks"
+            "You still need $needed more $word to reach your call of $myCall."
+        }
         headroom == 0 -> "You have zero extra-trick room left without losing points."
-        else -> "Your call of $myCall is safe with room for $headroom more."
+        else -> {
+            val word = if (headroom == 1) "trick" else "tricks"
+            "Your call of $myCall is safe with room for $headroom more $word."
+        }
     }
 
     private fun formatCallBn(insight: CallInsight, chosenEval: CallEvaluation): LevelExplanation {

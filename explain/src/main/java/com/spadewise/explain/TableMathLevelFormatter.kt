@@ -76,6 +76,14 @@ internal object TableMathLevelFormatter {
             insight.recommendedWinProbability,
             isProvenCertain = insight.isRecommendedWinGuaranteed,
         ).label(locale)
+        val isForcedOnly = insight.legalCards.size == 1
+        val isSingletonClear = insight.currentTrickPlays.isEmpty() &&
+            insight.recommendedCard.rank == Rank.KING &&
+            insight.viewerHand.count { it.suit == insight.recommendedCard.suit } == 1 &&
+            !insight.recommendedCard.suit.isTrump &&
+            insight.viewerHand.any { it.suit.isTrump }
+        val isLowSetup =
+            !isForcedOnly && !insight.isRecommendedWinGuaranteed && insight.recommendedWinProbability < 0.25
 
         return when (locale) {
             ExplanationLocale.BN -> {
@@ -90,10 +98,28 @@ internal object TableMathLevelFormatter {
                 )
             }
             else -> {
-                val action = "Play $bestCard because its win odds ($bestFrac) fit your call best."
+                val recSuitSingle = singularSuit(insight.recommendedCard.suit)
+                val headline = when {
+                    isForcedOnly -> "Play $bestCard (only legal card — win odds: $bestFrac)"
+                    isSingletonClear ->
+                        "Play $bestCard (plan ahead — clear ${insight.recommendedCard.suit.displayName})"
+                    isLowSetup -> "Play $bestCard (keep high cards)"
+                    else -> "Play $bestCard (win odds: $bestFrac)"
+                }
+                val action = when {
+                    isForcedOnly ->
+                        "Play $bestCard because it is your only legal $recSuitSingle."
+                    isSingletonClear ->
+                        "Play $bestCard because clearing your lone $recSuitSingle " +
+                            "lets your Spades trump later."
+                    isLowSetup ->
+                        "Play $bestCard because keeping higher cards wins more tricks later."
+                    else ->
+                        "Play $bestCard because its win odds ($bestFrac) match your call best."
+                }
                 LevelExplanation(
                     level = ExplanationLevel.TABLE_MATH,
-                    headline = "Play $bestCard (win odds: $bestFrac)",
+                    headline = headline,
                     bodyParagraphs = listOf(countLine, trumpRiskLine),
                     actionLine = action,
                     playAssessments = assessments,
@@ -120,13 +146,15 @@ internal object TableMathLevelFormatter {
             )
         } else {
             val suitName = suit.displayName
+            val spadeWord = if (spadesSeen == 1) "Spade" else "Spades"
+            val leadVerb = if (winnerName.equals("You", ignoreCase = true)) "lead" else "leads"
             val s1 = "$winnerName won with ${winPlay.card.shortLabel}: subtract $playedInLead $suitName " +
-                "and $spadesSeen Spade(s) from your 13-card suit count."
+                "and $spadesSeen $spadeWord from your 13-card suit count."
             LevelExplanation(
                 level = ExplanationLevel.TABLE_MATH,
                 headline = "$winnerName won with ${winPlay.card.shortLabel}",
                 bodyParagraphs = listOf(s1),
-                actionLine = "Track those $playedInLead $suitName out of 13 as $winnerName leads next.",
+                actionLine = "Track those $playedInLead $suitName out of 13 as $winnerName $leadVerb next.",
             )
         }
     }
@@ -152,7 +180,13 @@ internal object TableMathLevelFormatter {
             )
         } else {
             val action = if (adviceChanged && !newAdviceSummary.isNullOrBlank()) {
-                "Play $newAdviceSummary because the updated table rules changed the best move."
+                val trimmed = newAdviceSummary.trim()
+                val verbPhrase = if (trimmed.startsWith("Play ") || trimmed.startsWith("Call ")) {
+                    trimmed
+                } else {
+                    "Play $trimmed"
+                }
+                "$verbPhrase because the updated table rules changed the best move."
             } else {
                 "Keep your current plan because the table rules did not flip the top move."
             }
@@ -184,8 +218,9 @@ internal object TableMathLevelFormatter {
             }
         } else {
             val sName = odds.suit.displayName
+            val heldLabel = pluralSuit(odds.suit, held)
             if (played == 0 && knownRemoved == 0) {
-                "13 in each suit. You hold $held $sName. 13 - $held = $left left out there."
+                "13 in each suit. You hold $held $heldLabel. 13 - $held = $left still unseen."
             } else {
                 val gone = played + knownRemoved
                 "13 in $sName: subtract $held in hand and $gone played or removed. 13 - $held - $gone = $left left."
@@ -193,34 +228,83 @@ internal object TableMathLevelFormatter {
         }
     }
 
+    private fun singularSuit(suit: com.spadewise.engine.Suit): String = when (suit) {
+        com.spadewise.engine.Suit.SPADES -> "Spade"
+        com.spadewise.engine.Suit.HEARTS -> "Heart"
+        com.spadewise.engine.Suit.DIAMONDS -> "Diamond"
+        com.spadewise.engine.Suit.CLUBS -> "Club"
+    }
+
+    private fun pluralSuit(suit: com.spadewise.engine.Suit, count: Int): String =
+        if (count == 1) singularSuit(suit) else suit.displayName
+
     private fun buildTrumpOrVoidLine(suitOdds: SuitOdds, insight: PlayInsight, locale: ExplanationLocale): String {
         val spadeOdds = insight.suitOdds.firstOrNull { it.suit.isTrump }
         val spadesLeft = spadeOdds?.unseenRemainingCount ?: 0
         val trumpFrac = TableFractionMath.toRoundFraction(suitOdds.probOpponentCanTrumpLead).label(locale)
-        return if (locale == ExplanationLocale.BN) {
-            "বাইরে $spadesLeft টি ইস্কাবন বাকি। কেউ তুরুপ করার সুযোগ: $trumpFrac।"
-        } else {
-            "$spadesLeft Spades remain out there. Chance a rival can trump this suit: $trumpFrac."
+        val spadesPrefix = formatSpadesRemainingPrefix(spadesLeft, insight)
+        return when {
+            locale == ExplanationLocale.BN ->
+                "বাইরে $spadesLeft টি ইস্কাবন বাকি। কেউ তুরুপ করার সুযোগ: $trumpFrac।"
+            suitOdds.suit.isTrump && spadesLeft == 0 ->
+                "Zero Spades remain unseen. Spades are the trump suit, so no other suit can beat your Spade."
+            suitOdds.suit.isTrump ->
+                "$spadesPrefix Spades are the trump suit, so no other suit can trump this play."
+            spadesLeft == 0 ->
+                "Zero Spades remain unseen, so nobody can trump this suit."
+            suitOdds.probOpponentCanTrumpLead <= 0.001 ->
+                "$spadesPrefix Rival trump danger on ${suitOdds.suit.displayName} is near zero."
+            else ->
+                "$spadesPrefix Chance a rival can trump ${suitOdds.suit.displayName}: $trumpFrac."
         }
+    }
+
+    private fun formatSpadesRemainingPrefix(spadesLeft: Int, insight: PlayInsight): String {
+        val basePrefix = if (spadesLeft == 1) "1 Spade remains unseen." else "$spadesLeft Spades remain unseen."
+        val isGuaranteedSpade = insight.isRecommendedWinGuaranteed && insight.recommendedCard.suit.isTrump
+        if (spadesLeft <= 0 || !isGuaranteedSpade) return basePrefix
+        val higherSpades = insight.playedCards
+            .filter { it.suit.isTrump && it.rank.strength > insight.recommendedCard.rank.strength }
+            .sortedByDescending { it.rank.strength }
+        if (higherSpades.isEmpty()) return basePrefix
+        val baseNoDot = basePrefix.removeSuffix(".")
+        val playedList = higherSpades.joinToString(" ") { it.shortLabel }
+        val recLabel = insight.recommendedCard.shortLabel
+        if (spadesLeft == 1 && insight.removedCardsCount == 0) {
+            val remainingSpades = Rank.entries
+                .map { Card(Suit.SPADES, it) }
+                .filter { it !in insight.viewerHand && it !in insight.playedCards }
+            if (remainingSpades.size == 1) {
+                return "$baseNoDot ($playedList already played; the last unseen Spade is " +
+                    "${remainingSpades.first().shortLabel}, which is lower than $recLabel)."
+            }
+        }
+        return "$baseNoDot ($playedList already played; every unseen Spade is lower than $recLabel)."
     }
 
     private fun assessCandidate(
         cand: CardEvaluation,
         isTopBest: Boolean,
-        @Suppress("UNUSED_PARAMETER") insight: PlayInsight,
+        insight: PlayInsight,
         locale: ExplanationLocale,
     ): TableMathPlayAssessment {
         val winFrac = TableFractionMath.toRoundFraction(
             cand.winCurrentTrickProbability,
             isProvenCertain = cand.isGuaranteedTrickWin,
         ).label(locale)
+        val isHonorLowWin = isTopBest &&
+            !cand.isGuaranteedTrickWin &&
+            cand.winCurrentTrickProbability < 0.20 &&
+            cand.card.rank.isHonor
+        val isRiskyZeroLead = isRiskyZeroWinLead(cand, isTopBest, insight)
         val label = when {
+            isHonorLowWin || isRiskyZeroLead -> RiskLabel.RISKY
             isTopBest -> RiskLabel.SAFE
             cand.evDeltaFromBest <= -0.45 -> RiskLabel.AVOID
             cand.evDeltaFromBest <= -0.15 -> RiskLabel.RISKY
             else -> RiskLabel.SAFE
         }
-        val reason = buildCandidateReason(cand, isTopBest, label, winFrac, locale)
+        val reason = buildCandidateReason(cand, isTopBest, insight, label, winFrac, locale)
         return TableMathPlayAssessment(
             card = cand.card,
             label = label,
@@ -229,29 +313,67 @@ internal object TableMathLevelFormatter {
         )
     }
 
+    private fun isRiskyZeroWinLead(cand: CardEvaluation, isTopBest: Boolean, insight: PlayInsight): Boolean {
+        if (isTopBest || cand.isGuaranteedTrickWin) return false
+        return cand.winCurrentTrickProbability < 0.05 && insight.callContext.tricksNeededToMake > 0
+    }
+
     private fun buildCandidateReason(
         cand: CardEvaluation,
         isTopBest: Boolean,
+        insight: PlayInsight,
         label: RiskLabel,
         winFrac: String,
         locale: ExplanationLocale,
     ): String {
         if (locale == ExplanationLocale.BN) {
-            return when {
-                cand.isGuaranteedTrickWin -> "${cand.card.shortLabel}: নিশ্চিত জয় — কোনো কার্ড এটিকে হারাতে পারবে না"
-                label == RiskLabel.SAFE -> "${cand.card.shortLabel}: জয়ের সুযোগ $winFrac — নিরাপদ পছন্দ"
-                label == RiskLabel.RISKY -> "${cand.card.shortLabel}: জয়ের সুযোগ $winFrac — ঝুঁকিপূর্ণ চাল"
-                else -> "${cand.card.shortLabel}: জয়ের সুযোগ $winFrac — পয়েন্ট হারানোর ঝুঁকি, এড়িয়ে চলুন"
-            }
+            return buildCandidateReasonBn(cand.card, label, winFrac, cand.isGuaranteedTrickWin)
         }
+        if (insight.legalCards.size == 1) {
+            return "Only legal card ($winFrac win odds) — rules require playing ${cand.card.shortLabel}"
+        }
+        val isSingletonClear = isSingletonKingClearance(insight, cand.card)
         return when {
             cand.isGuaranteedTrickWin -> "Wins for sure — zero unseen cards can beat ${cand.card.shortLabel}"
+            isTopBest && isSingletonClear ->
+                "Clear this suit — loses now to clear ${cand.card.suit.displayName} so Spades win later"
+            cand.winCurrentTrickProbability < 0.20 ->
+                lowWinReason(isTopBest, insight, label, winFrac)
             label == RiskLabel.SAFE && isTopBest -> "Best table choice with win odds $winFrac"
             label == RiskLabel.SAFE -> "Close backup play with win odds $winFrac"
             label == RiskLabel.RISKY -> "Costs points against the top line (win odds $winFrac)"
             else -> "Loses real value against the top play — avoid here (win odds $winFrac)"
         }
     }
+
+    private fun lowWinReason(isTopBest: Boolean, insight: PlayInsight, label: RiskLabel, winFrac: String): String {
+        val isLeading = insight.currentTrickPlays.isEmpty()
+        return when {
+            isLeading && !isTopBest && insight.callContext.tricksNeededToMake > 0 ->
+                "Low lead ($winFrac now) — loses the lead while you still need tricks"
+            isTopBest || label == RiskLabel.SAFE -> {
+                val actionNoun = if (isLeading) "Low lead" else "Low discard"
+                "$actionNoun ($winFrac now) — keeps higher cards for later tricks"
+            }
+            label == RiskLabel.RISKY -> "Costs points against the top line (win odds $winFrac)"
+            else -> "Loses real value against the top play — avoid here (win odds $winFrac)"
+        }
+    }
+
+    private fun buildCandidateReasonBn(card: Card, label: RiskLabel, winFrac: String, isGuaranteed: Boolean): String =
+        when {
+            isGuaranteed -> "${card.shortLabel}: নিশ্চিত জয় — কোনো কার্ড এটিকে হারাতে পারবে না"
+            label == RiskLabel.SAFE -> "${card.shortLabel}: জয়ের সুযোগ $winFrac — নিরাপদ পছন্দ"
+            label == RiskLabel.RISKY -> "${card.shortLabel}: জয়ের সুযোগ $winFrac — ঝুঁকিপূর্ণ চাল"
+            else -> "${card.shortLabel}: জয়ের সুযোগ $winFrac — পয়েন্ট হারানোর ঝুঁকি, এড়িয়ে চলুন"
+        }
+
+    private fun isSingletonKingClearance(insight: PlayInsight, card: Card): Boolean =
+        insight.currentTrickPlays.isEmpty() &&
+            card.rank == Rank.KING &&
+            insight.viewerHand.count { it.suit == card.suit } == 1 &&
+            !card.suit.isTrump &&
+            insight.viewerHand.any { it.suit.isTrump }
 
     private fun applicableCallRules(
         insight: CallInsight,
@@ -261,11 +383,12 @@ internal object TableMathLevelFormatter {
         val hand = insight.viewerHand
         val isBn = locale == ExplanationLocale.BN
         if (insight.guaranteedTricks > 0) {
+            val gWord = if (insight.guaranteedTricks == 1) "sure trick" else "sure tricks"
             add(
                 if (isBn) {
                     "টানা বড় ইস্কাবন = ${insight.guaranteedTricks}টি নিশ্চিত হাত"
                 } else {
-                    "Top Spades chain = ${insight.guaranteedTricks} sure trick(s)"
+                    "Top Spades chain = ${insight.guaranteedTricks} $gWord"
                 },
             )
         }
@@ -274,7 +397,7 @@ internal object TableMathLevelFormatter {
                 if (isBn) {
                     "৭+ কার্ডের লম্বা রং = প্রতিপক্ষের হাতে কম, তুরুপের ঝুঁকি বেশি"
                 } else {
-                    "Hold 7+ of a side suit = rivals have few; high cards face heavy trump danger"
+                    "Hold 7+ of a non-Spade suit = rivals have few; high cards face trump danger"
                 },
             )
         }
@@ -285,7 +408,7 @@ internal object TableMathLevelFormatter {
                 if (isBn) {
                     "একটি রং শূন্য + হাতে ইস্কাবন = তুরুপ করে হাত জেতার বড় সুযোগ"
                 } else {
-                    "Zero in a side suit + Spades = strong chance to win by trumping"
+                    "Zero in a non-Spade suit + Spades = strong chance to win by trumping"
                 },
             )
         }
@@ -347,7 +470,7 @@ internal object TableMathLevelFormatter {
                 if (isBn) {
                     "অতিরিক্ত সীমা ০ = অতিরিক্ত হাত এড়িয়ে চলুন"
                 } else {
-                    "Zero headroom left = avoid winning extra tricks to protect your bid"
+                    "Zero extra tricks allowed = avoid winning extra tricks to protect your bid"
                 },
             )
         }
@@ -364,7 +487,7 @@ internal object TableMathLevelFormatter {
         .filter { !it.isTrump }
         .any { s ->
             val cards = hand.filter { it.suit == s }
-            cards.any { it.rank == Rank.ACE } && cards.any { it.rank == Rank.KING }
+            cards.size <= 5 && cards.any { it.rank == Rank.ACE } && cards.any { it.rank == Rank.KING }
         }
 
     private fun pickSuit(insight: TutorInsight, preferred: Suit?): SuitOdds =

@@ -28,24 +28,24 @@ object TableCheatCardCatalog {
     private fun buildEn(): CheatCardData = CheatCardData(
         title = "Table Math Cheat Card",
         subtitle = "No calculator needed — count to 13 and use simple round fractions",
-        suitCountFormula = "Rule of 13: Cards left out there = 13 - cards in your hand - cards played in that suit",
+        suitCountFormula = "Rule of 13: Unseen cards = 13 - cards in your hand - cards played in that suit",
         rulesOfThumb = listOf(
             CheatRuleItem(
                 id = "top_spades",
                 title = "Top Spades Chain",
-                ruleText = "A♠, K♠, Q♠ in an unbroken chain from the Ace down are sure tricks.",
+                ruleText = "A♠, K♠, Q♠ in a connected chain from the Ace down are sure tricks.",
                 mathBacking = "No card in the deck beats the highest unseen Spade.",
             ),
             CheatRuleItem(
                 id = "ace_king_side",
                 title = "Ace and King in the Same Suit",
-                ruleText = "Holding A and K in a short side suit is almost sure when rivals hold that suit.",
+                ruleText = "Holding A and K in a short non-Spade suit is almost sure when rivals hold that suit.",
                 mathBacking = "With 3 to 5 cards held, about 4 in 5 times no rival starts with zero.",
             ),
             CheatRuleItem(
                 id = "long_side_suit",
-                title = "Long Side Suit (7 or More Cards)",
-                ruleText = "Hold 7+ of a non-trump suit = rivals hold few; high cards face trump danger.",
+                title = "Long Non-Spade Suit (7 or More Cards)",
+                ruleText = "Hold 7+ of a non-Spade suit = rivals hold few; high cards face trump danger.",
                 mathBacking = "With 8 held and 5 left across 3 rivals, about 2 in 3 times someone has zero.",
             ),
             CheatRuleItem(
@@ -56,8 +56,8 @@ object TableCheatCardCatalog {
             ),
             CheatRuleItem(
                 id = "void_with_spades",
-                title = "Zero in a Side Suit Plus Spades",
-                ruleText = "Zero cards in a side suit while holding Spades gives a strong extra trick by trumping.",
+                title = "Zero in a Non-Spade Suit Plus Spades",
+                ruleText = "Zero cards in a non-Spade suit while holding Spades gives an extra trick by trumping.",
                 mathBacking = "As soon as someone leads that suit, you legally play a Spade to beat non-Spades.",
             ),
             CheatRuleItem(
@@ -74,8 +74,9 @@ object TableCheatCardCatalog {
             ),
             CheatRuleItem(
                 id = "guard_tolerance",
-                title = "Stay Inside Your Call Limit",
-                ruleText = "Once your call is safe and no extra trick headroom remains, play small to avoid busting.",
+                title = "Do Not Exceed Your Call Limit",
+                ruleText = "After you win enough tricks to meet your call, some rules punish extra tricks. " +
+                    "If your extra-trick limit is 0, play low cards so you do not win more tricks than your call.",
                 mathBacking = "Exceeding your extra-trick limit costs your full bid in points.",
             ),
         ),

@@ -82,7 +82,7 @@ object WorkedDeckExample {
             ),
             MathStep(
                 stepNumber = 5,
-                title = "Turn 1/52 into a percent",
+                title = "Change 1/52 to a percent",
                 body = "1 divided by 52 is about 0.019, which is about 2%. " +
                     "In plain counts, that is about 2 in 100 or about 1 in 50.",
                 formula = "1 / 52 ≈ 0.019 -> about 2% (about 1 in 50)",

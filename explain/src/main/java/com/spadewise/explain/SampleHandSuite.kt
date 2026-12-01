@@ -71,7 +71,6 @@ object SampleHandSuite {
                 val lv = formatted.viewFor(level)!!
                 appendLine("  [Level ${level.ordinal + 1} - ${level.name}]")
                 appendLine("    Headline: ${lv.headline}")
-                lv.bodyParagraphs.forEach { appendLine("    $it") }
                 if (lv.steps.isNotEmpty()) {
                     lv.steps.forEach { s ->
                         val cards = if (s.highlightedCards.isEmpty()) {
@@ -81,6 +80,8 @@ object SampleHandSuite {
                         }
                         appendLine("      Step ${s.stepNumber} (${s.title}): ${s.body} [cards: $cards]")
                     }
+                } else {
+                    lv.bodyParagraphs.forEach { appendLine("    $it") }
                 }
                 if (lv.playAssessments.isNotEmpty()) {
                     lv.playAssessments.forEach { a ->
@@ -148,7 +149,7 @@ object SampleHandSuite {
             val out = ExplanationBuilder.formatRuleChangeImpact(
                 sampleDiff,
                 adviceChanged = true,
-                newAdviceSummary = "Play 3S",
+                newAdviceSummary = "Play 3♠",
                 level = level,
                 locale = locale,
             )
@@ -202,41 +203,41 @@ object SampleHandSuite {
     }
 
     private fun scenario6SingletonKing(): SampleHandScenario {
-        val myHand = cards("KH", "9S", "6S", "3S", "AD", "10D", "7D", "4D", "2D", "QC", "9C", "6C", "3C")
+        val myHand = cards("AD", "KD", "4D", "KH", "QC", "8C", "5C", "2C", "QS", "8S", "5S", "3S", "2S")
         val state = buildPlayingState(
             rules = RuleSet(),
             seat0Hand = myHand,
-            calls = listOf(3, 3, 3, 3),
+            calls = listOf(4, 3, 3, 3),
             tricksWon = listOf(0, 0, 0, 0),
             completedTricks = emptyList(),
             currentTrick = Trick(trickNumber = 1, leaderIndex = 0, plays = emptyList()),
         )
-        return SampleHandScenario(6, "singleton_king", "Singleton K♥ lead decision", state)
+        return SampleHandScenario(6, "singleton_king", "A♦ K♦ lead while holding lone K♥", state)
     }
 
     private fun scenario7LateGameProvenVoid(): SampleHandScenario {
         val seat0Hand = cards("AH", "KS", "8S", "QD", "9C")
         val completed = listOf(
-            // Trick 1: Seat 0 led 2H, Seat 1 played 2C -> Seat 1 proven void in Hearts!
+            // Trick 1: Seat 0 led 2H, Seat 1 trumped with 4S -> Seat 1 proven void in Hearts while holding Spades
             Trick(
                 trickNumber = 1,
                 leaderIndex = 0,
                 plays = listOf(
                     PlayedCard(0, Card.parse("2H")),
-                    PlayedCard(1, Card.parse("2C")),
+                    PlayedCard(1, Card.parse("4S")),
                     PlayedCard(2, Card.parse("5H")),
                     PlayedCard(3, Card.parse("7H")),
                 ),
-                winnerIndex = 3,
+                winnerIndex = 1,
             ),
             Trick(
                 trickNumber = 2,
-                leaderIndex = 3,
+                leaderIndex = 1,
                 plays = listOf(
-                    PlayedCard(3, Card.parse("AD")),
-                    PlayedCard(0, Card.parse("3D")),
                     PlayedCard(1, Card.parse("4D")),
                     PlayedCard(2, Card.parse("6D")),
+                    PlayedCard(3, Card.parse("AD")),
+                    PlayedCard(0, Card.parse("3D")),
                 ),
                 winnerIndex = 3,
             ),
@@ -258,7 +259,7 @@ object SampleHandSuite {
                     PlayedCard(3, Card.parse("AS")),
                     PlayedCard(0, Card.parse("2S")),
                     PlayedCard(1, Card.parse("3S")),
-                    PlayedCard(2, Card.parse("4S")),
+                    PlayedCard(2, Card.parse("5S")),
                 ),
                 winnerIndex = 3,
             ),
@@ -290,7 +291,7 @@ object SampleHandSuite {
                 plays = listOf(
                     PlayedCard(3, Card.parse("KH")),
                     PlayedCard(0, Card.parse("3H")),
-                    PlayedCard(1, Card.parse("4S")),
+                    PlayedCard(1, Card.parse("9S")),
                     PlayedCard(2, Card.parse("4H")),
                 ),
                 winnerIndex = 1,
@@ -299,33 +300,20 @@ object SampleHandSuite {
                 trickNumber = 8,
                 leaderIndex = 1,
                 plays = listOf(
-                    PlayedCard(1, Card.parse("QS")),
-                    PlayedCard(2, Card.parse("5S")),
-                    PlayedCard(3, Card.parse("6S")),
-                    PlayedCard(0, Card.parse("7S")),
+                    PlayedCard(1, Card.parse("6S")),
+                    PlayedCard(2, Card.parse("7S")),
+                    PlayedCard(3, Card.parse("10S")),
+                    PlayedCard(0, Card.parse("QS")),
                 ),
-                winnerIndex = 1,
+                winnerIndex = 0,
             ),
-        )
-        // Fix duplicate 4S between Trick 4 & Trick 7 -> replace Trick 4 seat 2 with 9S
-        val cleanCompleted = completed.toMutableList()
-        cleanCompleted[3] = Trick(
-            trickNumber = 4,
-            leaderIndex = 3,
-            plays = listOf(
-                PlayedCard(3, Card.parse("AS")),
-                PlayedCard(0, Card.parse("2S")),
-                PlayedCard(1, Card.parse("3S")),
-                PlayedCard(2, Card.parse("9S")),
-            ),
-            winnerIndex = 3,
         )
         val state = buildPlayingState(
             rules = RuleSet(),
             seat0Hand = seat0Hand,
             calls = listOf(3, 2, 2, 5),
-            tricksWon = listOf(0, 2, 0, 6),
-            completedTricks = cleanCompleted,
+            tricksWon = listOf(1, 2, 0, 5),
+            completedTricks = completed,
             currentTrick = Trick(trickNumber = 9, leaderIndex = 0, plays = emptyList()),
         )
         return SampleHandScenario(

@@ -58,7 +58,7 @@ object TableFractionMath {
      */
     fun toRoundFraction(exactProb: Double, isProvenCertain: Boolean = false): RoundFractionEstimate {
         val p = exactProb.coerceIn(0.0, 1.0)
-        val candidates = if (!isProvenCertain && p < 0.999) {
+        val candidates = if (!isProvenCertain) {
             ANCHORS.dropLast(1)
         } else {
             ANCHORS
@@ -78,13 +78,38 @@ object TableFractionMath {
         )
     }
 
-    /** Formats [exactProb] as `"about X out of 10"` (integer `0..10`) for beginner Level 2 Step 5. */
-    fun toOutOfTenPhrase(exactProb: Double, locale: ExplanationLocale): String {
-        val x = (exactProb.coerceIn(0.0, 1.0) * 10.0).roundToInt().coerceIn(0, 10)
+    /**
+     * Formats [exactProb] as `"about X.Y out of 10 times"` (derived strictly from integer percent
+     * so `96% -> 9.6 out of 10`, never rounding unproven probabilities to `"10 out of 10"`).
+     */
+    fun toOutOfTenPhrase(exactProb: Double, locale: ExplanationLocale, isProvenCertain: Boolean = false): String {
+        val rawTenths = (exactProb.coerceIn(0.0, 1.0) * 100.0).roundToInt().coerceIn(0, 100)
+        val tenths = if (!isProvenCertain && rawTenths >= 100) 99 else rawTenths
+        val whole = tenths / 10
+        val frac = tenths % 10
+        val numText = if (isProvenCertain) {
+            "10"
+        } else if (frac == 0) {
+            "$whole"
+        } else {
+            "$whole.$frac"
+        }
         return when (locale) {
-            ExplanationLocale.BN -> "প্রায় ১০ বারের মধ্যে $x বার"
-            ExplanationLocale.ES -> "aprox $x de cada 10 veces"
-            ExplanationLocale.EN -> "about $x out of 10 times"
+            ExplanationLocale.BN -> if (isProvenCertain) {
+                "১০ বারের মধ্যে ১০ বার"
+            } else {
+                "প্রায় ১০ বারের মধ্যে $numText বার"
+            }
+            ExplanationLocale.ES -> if (isProvenCertain) {
+                "10 de cada 10 veces"
+            } else {
+                "aprox $numText de cada 10 veces"
+            }
+            ExplanationLocale.EN -> if (isProvenCertain) {
+                "10 out of 10 times"
+            } else {
+                "about $numText out of 10 times"
+            }
         }
     }
 

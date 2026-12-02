@@ -36,6 +36,7 @@ class SpadeWiseSessionHolder(
                 history = saved.matchHistory,
                 locale = saved.locale,
                 explanationLevel = saved.explanationLevel,
+                aiDifficulty = saved.aiDifficulty,
             )
         }
     }
@@ -62,6 +63,7 @@ class SpadeWiseSessionHolder(
             is AppIntent.SetReduceMotion -> prefs.saveReduceMotion(next.reduceMotion)
             is AppIntent.SetLocale -> prefs.saveLocale(next.locale)
             is AppIntent.SetExplanationLevel -> prefs.saveExplanationLevel(next.explanationLevel)
+            is AppIntent.SetAiDifficulty -> prefs.saveAiDifficulty(next.aiDifficulty)
             else -> Unit
         }
         if (next.matchHistory.size != prevHistorySize) {

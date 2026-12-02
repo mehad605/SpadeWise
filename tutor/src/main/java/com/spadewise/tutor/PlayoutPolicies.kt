@@ -226,14 +226,7 @@ internal object PlayoutPolicies {
         val othersMask = remainingAllMask and handMask.inv()
         val beatingLead = beating and (SUIT_MASK shl (leadSuit * RANKS_PER_SUIT))
         if (beatingLead != 0L) {
-            val topMyRank = highestRankIndex(beatingLead ushr (leadSuit * RANKS_PER_SUIT))
-            val otherSuit = (othersMask ushr (leadSuit * RANKS_PER_SUIT)) and SUIT_MASK
-            val topOtherRank = if (otherSuit == 0L) -1 else highestRankIndex(otherSuit)
-            return if (topMyRank > topOtherRank || policy == BotPolicy.GREEDY) {
-                leadSuit * RANKS_PER_SUIT + topMyRank
-            } else {
-                lowestRankCard(beatingLead, preferNonTrump = false)
-            }
+            return chooseLeadSuitBeat(policy, beatingLead, losing, othersMask, leadSuit)
         }
 
         val beatingSpades = beating and SPADES_FULL_MASK
@@ -245,6 +238,30 @@ internal object PlayoutPolicies {
             }
         } else {
             lowestRankCard(beating, preferNonTrump = true)
+        }
+    }
+
+    private fun chooseLeadSuitBeat(
+        policy: BotPolicy,
+        beatingLead: Long,
+        losing: Long,
+        othersMask: Long,
+        leadSuit: Int,
+    ): Int {
+        val topMyRank = highestRankIndex(beatingLead ushr (leadSuit * RANKS_PER_SUIT))
+        val otherSuit = (othersMask ushr (leadSuit * RANKS_PER_SUIT)) and SUIT_MASK
+        val topOtherRank = if (otherSuit == 0L) -1 else highestRankIndex(otherSuit)
+        if (topMyRank > topOtherRank || policy == BotPolicy.GREEDY) {
+            return leadSuit * RANKS_PER_SUIT + topMyRank
+        }
+        val lowBeat = lowestRankCard(beatingLead, preferNonTrump = false)
+        val lowBeatRank = lowBeat % RANKS_PER_SUIT
+        val otherSpades = othersMask and SPADES_FULL_MASK
+        val vulnerableHonor = lowBeatRank >= 10 && (topOtherRank > lowBeatRank || otherSpades != 0L)
+        return if (losing != 0L && vulnerableHonor) {
+            lowestRankCard(losing, preferNonTrump = true)
+        } else {
+            lowBeat
         }
     }
 

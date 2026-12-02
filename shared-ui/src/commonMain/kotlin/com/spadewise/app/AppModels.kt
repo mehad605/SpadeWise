@@ -50,6 +50,13 @@ enum class LearningMode(val label: String) {
     QUIZ("Quiz Mode"),
 }
 
+/** Selectable AI opponent strength for automated bot seats. */
+enum class AiDifficulty {
+    CASUAL,
+    CLUB,
+    STRONG,
+}
+
 /** One-tap preset rule configurations for effortless Setup onboarding. */
 enum class GamePreset {
     CLASSIC_4P,
@@ -106,6 +113,7 @@ data class AppUiState(
     val seatModes: List<SeatControlMode> = DEFAULT_MODES,
     val userSeatIndex: Int = 0,
     val learningMode: LearningMode = LearningMode.COACH,
+    val aiDifficulty: AiDifficulty = AiDifficulty.CLUB,
     val gameState: GameState? = null,
     val initialMatchState: GameState? = null,
     val recordedActions: List<GameAction> = emptyList(),
@@ -176,6 +184,7 @@ sealed interface AppIntent {
     data class UpdateSeatMode(val seatIndex: Int, val mode: SeatControlMode) : AppIntent
     data class SelectUserSeat(val seatIndex: Int) : AppIntent
     data class SetLearningMode(val mode: LearningMode) : AppIntent
+    data class SetAiDifficulty(val difficulty: AiDifficulty) : AppIntent
     data object StartMatch : AppIntent
     data class SubmitCall(val call: Int) : AppIntent
     data class TapHandCard(val card: Card) : AppIntent

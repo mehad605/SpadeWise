@@ -12,7 +12,6 @@ import com.spadewise.explain.ExplanationLevel
 import com.spadewise.explain.ExplanationLocale
 import com.spadewise.skins.SkinRegistry
 import com.spadewise.tutor.CallInsight
-import com.spadewise.tutor.GreedyBaselineBot
 import com.spadewise.tutor.HeuristicBaselineBot
 import com.spadewise.tutor.PlayInsight
 import com.spadewise.tutor.RandomishBaselineBot
@@ -30,6 +29,8 @@ class GameSessionController(
     initialState: AppUiState = AppUiState(),
     private val animateDeals: Boolean = true,
 ) {
+    private val clubAiEngine = TutorEngine(defaultCallRollouts = 48, defaultPlayWorlds = 40, defaultBudgetMs = 45L)
+    private val strongAiEngine = TutorEngine(defaultCallRollouts = 120, defaultPlayWorlds = 96, defaultBudgetMs = 90L)
     private var _state: AppUiState = initialState
 
     /** Current immutable UI state snapshot. */
@@ -50,6 +51,7 @@ class GameSessionController(
         history: List<MatchRecord>,
         locale: ExplanationLocale = ExplanationLocale.EN,
         explanationLevel: ExplanationLevel = ExplanationLevel.QUICK,
+        aiDifficulty: AiDifficulty = AiDifficulty.CLUB,
     ): AppUiState {
         val withPrefs = _state.copy(
             skinId = SkinRegistry.findById(skinId).id,
@@ -57,6 +59,7 @@ class GameSessionController(
             reduceMotion = reduceMotion,
             matchHistory = history,
             explanationLevel = explanationLevel,
+            aiDifficulty = aiDifficulty,
         )
         _state = SessionQuizAndReview.reformatForLocale(withPrefs, locale)
         return _state
@@ -124,6 +127,7 @@ class GameSessionController(
         is AppIntent.UpdateSeatMode -> updateSeatMode(current, intent.seatIndex, intent.mode)
         is AppIntent.SelectUserSeat -> selectUserSeat(current, intent.seatIndex)
         is AppIntent.SetLearningMode -> updateLearningMode(current, intent.mode)
+        is AppIntent.SetAiDifficulty -> current.copy(aiDifficulty = intent.difficulty)
         else -> null
     }
 
@@ -337,12 +341,15 @@ class GameSessionController(
                 applyGameAction(current, action, insight = insight)
             }
             SeatControlMode.AI_OPPONENT -> {
-                val bot = when (seat % 3) {
-                    0 -> HeuristicBaselineBot
-                    1 -> GreedyBaselineBot
-                    else -> RandomishBaselineBot
+                val action = when (current.aiDifficulty) {
+                    AiDifficulty.CASUAL -> {
+                        val bot = if (seat % 2 == 0) HeuristicBaselineBot else RandomishBaselineBot
+                        bot.chooseAction(view, DeterministicRng(stepSeed))
+                    }
+                    AiDifficulty.CLUB -> clubAiEngine.decide(view, stepSeed).first
+                    AiDifficulty.STRONG -> strongAiEngine.decide(view, stepSeed).first
                 }
-                applyGameAction(current, bot.chooseAction(view, DeterministicRng(stepSeed)), insight = null)
+                applyGameAction(current, action, insight = null)
             }
             SeatControlMode.HUMAN -> current
         }

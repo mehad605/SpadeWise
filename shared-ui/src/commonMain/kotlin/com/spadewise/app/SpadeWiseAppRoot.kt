@@ -59,7 +59,10 @@ fun SpadeWiseAppRoot(state: AppUiState, onIntent: (AppIntent) -> Unit) {
         state.activeTooltipTermId != null ||
         state.isDealingAnimationActive
 
-    CompositionLocalProvider(LocalSkinTokens provides effectiveSkin) {
+    CompositionLocalProvider(
+        LocalSkinTokens provides effectiveSkin,
+        LocalAppLocale provides state.locale,
+    ) {
         PlatformBackHandler(enabled = state.screen != AppScreen.SETUP || hasOverlay) {
             onIntent(AppIntent.NavigateBack)
         }

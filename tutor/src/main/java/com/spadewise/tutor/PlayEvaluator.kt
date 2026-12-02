@@ -89,14 +89,15 @@ internal object PlayEvaluator {
             }
             if (sumW > 0.0) {
                 val condProb = DoubleArray(handSize + 1) { k -> hist[k] / sumW }
-                val nnDist = SelfPlayBidModel.predictCallConditionedOrNull(
-                    view = view,
-                    belief = belief,
-                    rawRolloutProb = rawProb,
-                    callCondProb = condProb,
-                    candidateCall = call,
-                    guaranteedMin = guaranteedMin,
-                )
+                val nnDist = RuleConditionedNet.predictValueDistributionOrNull(view, candidateCall = call)
+                    ?: SelfPlayBidModel.predictCallConditionedOrNull(
+                        view = view,
+                        belief = belief,
+                        rawRolloutProb = rawProb,
+                        callCondProb = condProb,
+                        candidateCall = call,
+                        guaranteedMin = guaranteedMin,
+                    )
                 val evalDist = nnDist ?: condProb
                 distByCall[call] = nnDist ?: TutorAnalytics.calibrateDistribution(hist, sumW, guaranteedMin)
                 refinedByCall[call] = evaluateCallFromDistribution(rules, call, evalDist)
@@ -156,114 +157,97 @@ internal object PlayEvaluator {
         }
         val sharedSeeds = LongArray(worlds.size) { rng.nextLong() }
 
-        for (candidate in candidates) {
-            val (eval, dist) = evaluatePlayCandidate(
-                view = view,
-                belief = belief,
-                guaranteed = guaranteed,
-                candidate = candidate,
-                worlds = worlds,
-                sharedPolicies = sharedPolicies,
-                sharedSeeds = sharedSeeds,
-                targetCalls = targetCalls,
-                tricksWonArr = tricksWonArr,
-                leadSuitOrd = leadSuitOrd,
-                curWinCardId = curWinPlay?.card?.id ?: -1,
-                curWinSeat = curWinPlay?.playerIndex ?: -1,
-                deadline = deadline,
-            )
-            evals += eval
-            distByCard[candidate] = dist
-        }
-        return evals to distByCard
-    }
-
-    @Suppress("LongParameterList")
-    private fun evaluatePlayCandidate(
-        view: PublicGameView,
-        belief: BeliefState,
-        guaranteed: GuaranteedTricksProof,
-        candidate: Card,
-        worlds: List<SampledWorld>,
-        sharedPolicies: Array<Array<BotPolicy>>,
-        sharedSeeds: LongArray,
-        targetCalls: IntArray,
-        tricksWonArr: IntArray,
-        leadSuitOrd: Int,
-        curWinCardId: Int,
-        curWinSeat: Int,
-        deadline: TimeMark,
-    ): Pair<CardEvaluation, DoubleArray> {
+        val count = candidates.size
         val handSize = view.ruleSet.handSize
         val myCall = targetCalls[view.viewerIndex]
-        val isGuaranteedWin = ClaimsEngine.isCardGuaranteedToWinCurrentTrick(belief, candidate)
-        val hist = DoubleArray(handSize + 1)
-        var sumScore = 0.0
-        var sumTricks = 0.0
-        var sumWinTrick = 0.0
-        var sumWeight = 0.0
-
+        val curWinCardId = curWinPlay?.card?.id ?: -1
+        val curWinSeat = curWinPlay?.playerIndex ?: -1
         val useExactEndgame = view.viewerHand.size <= ENDGAME_SOLVER_MAX_HAND
+
+        val guaranteedWins = BooleanArray(count) { idx ->
+            ClaimsEngine.isCardGuaranteedToWinCurrentTrick(belief, candidates[idx])
+        }
+        val hists = Array(count) { DoubleArray(handSize + 1) }
+        val sumScores = DoubleArray(count)
+        val sumTricks = DoubleArray(count)
+        val sumWinTricks = DoubleArray(count)
+        val sumWeights = DoubleArray(count)
+
         for (wIdx in worlds.indices) {
             if (wIdx >= MIN_WORLDS_PER_MOVE && deadline.hasPassedNow()) break
             val world = worlds[wIdx]
-            val simTricks = if (useExactEndgame) {
-                EndgameSolver.solveBestResponseTricks(
-                    ruleSet = view.ruleSet,
-                    initialHands = world.handMasks,
-                    initialTricksWon = tricksWonArr,
-                    targetCalls = targetCalls,
-                    seatPolicies = sharedPolicies[wIdx],
-                    currentSeatStart = view.viewerIndex,
-                    trickLeadSuitStart = leadSuitOrd,
-                    trickWinCardStart = curWinCardId,
-                    trickWinSeatStart = curWinSeat,
-                    trickPlaysCountStart = view.currentTrick.plays.size,
-                    focusSeat = view.viewerIndex,
-                    forcedFirstCardId = candidate.id,
-                    worldSeed = sharedSeeds[wIdx],
-                )
-            } else {
-                FastPlayout.simulateRound(
-                    ruleSet = view.ruleSet,
-                    initialHands = world.handMasks,
-                    initialTricksWon = tricksWonArr,
-                    targetCalls = targetCalls,
-                    seatPolicies = sharedPolicies[wIdx],
-                    currentSeatStart = view.viewerIndex,
-                    trickLeadSuitStart = leadSuitOrd,
-                    trickWinCardStart = curWinCardId,
-                    trickWinSeatStart = curWinSeat,
-                    trickPlaysCountStart = view.currentTrick.plays.size,
-                    focusSeat = view.viewerIndex,
-                    forcedFirstCardId = candidate.id,
-                    rng = DeterministicRng(sharedSeeds[wIdx]),
-                )
-            }
             val w = world.weight
-            hist[simTricks.coerceIn(0, handSize)] += w
-            sumScore += view.ruleSet.scoreRound(myCall, simTricks) * w
-            sumTricks += simTricks * w
-            sumWeight += w
-            if (isGuaranteedWin || TutorAnalytics.winsTrickInWorld(belief, world, candidate)) {
-                sumWinTrick += w
+            val policies = sharedPolicies[wIdx]
+            val worldSeed = sharedSeeds[wIdx]
+            for (cIdx in 0 until count) {
+                val candidate = candidates[cIdx]
+                val simTricks = if (useExactEndgame) {
+                    EndgameSolver.solveBestResponseTricks(
+                        ruleSet = view.ruleSet,
+                        initialHands = world.handMasks,
+                        initialTricksWon = tricksWonArr,
+                        targetCalls = targetCalls,
+                        seatPolicies = policies,
+                        currentSeatStart = view.viewerIndex,
+                        trickLeadSuitStart = leadSuitOrd,
+                        trickWinCardStart = curWinCardId,
+                        trickWinSeatStart = curWinSeat,
+                        trickPlaysCountStart = view.currentTrick.plays.size,
+                        focusSeat = view.viewerIndex,
+                        forcedFirstCardId = candidate.id,
+                        worldSeed = worldSeed,
+                    )
+                } else {
+                    FastPlayout.simulateRound(
+                        ruleSet = view.ruleSet,
+                        initialHands = world.handMasks,
+                        initialTricksWon = tricksWonArr,
+                        targetCalls = targetCalls,
+                        seatPolicies = policies,
+                        currentSeatStart = view.viewerIndex,
+                        trickLeadSuitStart = leadSuitOrd,
+                        trickWinCardStart = curWinCardId,
+                        trickWinSeatStart = curWinSeat,
+                        trickPlaysCountStart = view.currentTrick.plays.size,
+                        focusSeat = view.viewerIndex,
+                        forcedFirstCardId = candidate.id,
+                        rng = DeterministicRng(worldSeed),
+                    )
+                }
+                hists[cIdx][simTricks.coerceIn(0, handSize)] += w
+                sumScores[cIdx] += view.ruleSet.scoreRound(myCall, simTricks) * w
+                sumTricks[cIdx] += simTricks * w
+                sumWeights[cIdx] += w
+                if (guaranteedWins[cIdx] || TutorAnalytics.winsTrickInWorld(belief, world, candidate)) {
+                    sumWinTricks[cIdx] += w
+                }
             }
         }
 
-        val normWeight = if (sumWeight > 0.0) sumWeight else 1.0
-        val dist = TutorAnalytics.calibrateDistribution(
-            rawHistogram = hist,
-            totalWeight = normWeight,
-            guaranteedMin = view.tricksWon[view.viewerIndex] + guaranteed.guaranteedTricks,
-        )
-        val eval = CardEvaluation(
-            card = candidate,
-            expectedScore = TutorAnalytics.round4(sumScore / normWeight),
-            expectedTotalTricks = TutorAnalytics.round2(sumTricks / normWeight),
-            winCurrentTrickProbability = if (isGuaranteedWin) 1.0 else (sumWinTrick / normWeight).coerceIn(0.0, 1.0),
-            isGuaranteedTrickWin = isGuaranteedWin,
-            evDeltaFromBest = 0.0,
-        )
-        return eval to dist
+        val guaranteedMin = view.tricksWon[view.viewerIndex] + guaranteed.guaranteedTricks
+        for (cIdx in 0 until count) {
+            val candidate = candidates[cIdx]
+            val normWeight = if (sumWeights[cIdx] > 0.0) sumWeights[cIdx] else 1.0
+            val dist = TutorAnalytics.calibrateDistribution(
+                rawHistogram = hists[cIdx],
+                totalWeight = normWeight,
+                guaranteedMin = guaranteedMin,
+            )
+            val isGuaranteedWin = guaranteedWins[cIdx]
+            evals += CardEvaluation(
+                card = candidate,
+                expectedScore = TutorAnalytics.round4(sumScores[cIdx] / normWeight),
+                expectedTotalTricks = TutorAnalytics.round2(sumTricks[cIdx] / normWeight),
+                winCurrentTrickProbability = if (isGuaranteedWin) {
+                    1.0
+                } else {
+                    (sumWinTricks[cIdx] / normWeight).coerceIn(0.0, 1.0)
+                },
+                isGuaranteedTrickWin = isGuaranteedWin,
+                evDeltaFromBest = 0.0,
+            )
+            distByCard[candidate] = dist
+        }
+        return evals to distByCard
     }
 }

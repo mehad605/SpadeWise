@@ -246,12 +246,12 @@ private fun WorkedDeckExampleCard(locale: ExplanationLocale, str: UiStrings) {
             style = skin.typography.sectionTitle.copy(color = skin.colors.accentPrimary),
         )
         BasicText(
-            text = str.digits("${example.baseNumerator}/${example.baseDenominator} · ${example.basePercentLabel}"),
+            text = str.digits("${example.baseNumerator}/${example.baseDenominator} | ${example.basePercentLabel}"),
             style = skin.typography.tabularValue.copy(color = skin.colors.textPrimary),
         )
         BasicText(
             text = str.digits(
-                "${example.followUpTitle}: 1/${example.followUpDenominator} · ${example.followUpPercentLabel}",
+                "${example.followUpTitle}: 1/${example.followUpDenominator} | ${example.followUpPercentLabel}",
             ),
             style = skin.typography.tabularValue.copy(color = skin.colors.textSecondary),
         )
@@ -379,7 +379,7 @@ private fun RiskAssessmentRow(item: TableMathPlayAssessment, str: UiStrings) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SpadePillBadge(
-            text = "${item.card.shortLabel} · $labelText",
+            text = "${item.card.shortLabel} | $labelText",
             containerColor = badgeColor,
             contentColor = skin.colors.onAccentPrimary,
         )

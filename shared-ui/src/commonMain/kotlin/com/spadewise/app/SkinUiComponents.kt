@@ -80,7 +80,7 @@ fun SpadePrimaryButton(
             .padding(horizontal = skin.spacing.lg, vertical = skin.spacing.md),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        BilingualText(
             text = text,
             style = skin.typography.labelMedium.copy(color = skin.colors.onAccentPrimary),
             maxLines = 1,
@@ -143,7 +143,7 @@ fun SpadeSecondaryButton(
             .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        BilingualText(
             text = text,
             style = skin.typography.labelMedium.copy(color = skin.colors.textPrimary),
             maxLines = 1,
@@ -195,7 +195,7 @@ fun SpadeChoiceChip(
             .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        BilingualText(
             text = label,
             style = skin.typography.labelMedium.copy(color = fg),
             maxLines = 1,
@@ -250,11 +250,11 @@ fun SpadeToggleRow(
                 .padding(end = skin.spacing.md),
             verticalArrangement = Arrangement.spacedBy(skin.spacing.xxs),
         ) {
-            BasicText(
+            BilingualText(
                 text = title,
                 style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
             )
-            BasicText(
+            BilingualText(
                 text = subtitle,
                 style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
             )

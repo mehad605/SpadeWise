@@ -338,7 +338,7 @@ private fun DirectionalTrickCard(
         )
         val badgeShape = RoundedCornerShape(skin.radii.chip)
         BasicText(
-            text = if (isWinning) "WIN · $playerName" else playerName,
+            text = if (isWinning) "WIN | $playerName" else playerName,
             style = skin.typography.labelSmall.copy(
                 color = if (isWinning) skin.colors.onAccentPrimary else skin.colors.textPrimary,
             ),

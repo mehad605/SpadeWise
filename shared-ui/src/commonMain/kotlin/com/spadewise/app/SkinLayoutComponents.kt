@@ -108,7 +108,10 @@ private fun LanguageSegment(label: String, isSelected: Boolean, onClick: () -> U
     ) {
         BasicText(
             text = label,
-            style = skin.typography.labelMedium.copy(color = fg),
+            style = skin.typography.labelMedium.copy(
+                color = fg,
+                fontFamily = skin.typography.monoFamily,
+            ),
             maxLines = 1,
         )
     }
@@ -174,7 +177,7 @@ fun SpadePillBadge(text: String, containerColor: Color, contentColor: Color, mod
             .padding(horizontal = skin.spacing.sm, vertical = skin.spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
-        BasicText(
+        BilingualText(
             text = text,
             style = skin.typography.labelSmall.copy(color = contentColor),
             maxLines = 1,
@@ -206,7 +209,7 @@ fun SpadePanel(
 @Composable
 fun SpadeSectionHeading(text: String, modifier: Modifier = Modifier) {
     val skin = LocalSkinTokens.current
-    BasicText(
+    BilingualText(
         text = text,
         style = skin.typography.sectionTitle.copy(color = skin.colors.textPrimary),
         modifier = modifier.padding(top = skin.spacing.xxs),
@@ -247,7 +250,7 @@ fun SpadeLabeledRow(label: String, modifier: Modifier = Modifier, trailing: @Com
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(
+        BilingualText(
             text = label,
             style = skin.typography.bodyPrimary.copy(color = skin.colors.textPrimary),
         )

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -257,6 +259,19 @@ private fun MatchSetupAccordionCard(state: AppUiState, str: UiStrings, onIntent:
             }
         }
 
+        SpadeDivider()
+        SpadeSectionHeading(str.aiStrengthTitle)
+        SpadeScrollableChipRow {
+            AiDifficulty.entries.forEach { difficulty ->
+                SpadeChoiceChip(
+                    label = str.aiDifficultyLabel(difficulty),
+                    isSelected = state.aiDifficulty == difficulty,
+                    onClick = { onIntent(AppIntent.SetAiDifficulty(difficulty)) },
+                    tag = "ai_difficulty_${difficulty.name}",
+                )
+            }
+        }
+
         SpadeSecondaryButton(
             text = if (state.showCustomizeRules) str.customizeRulesHide else str.customizeRulesShow,
             onClick = { onIntent(AppIntent.ToggleCustomizeRules) },
@@ -340,14 +355,33 @@ internal fun SkinGalleryStrip(title: String, selectedSkinId: String, onSelect: (
                             ),
                         contentAlignment = Alignment.Center,
                     ) {
-                        BasicText(
-                            text = Suit.SPADES.symbol,
-                            style = candidate.typography.labelMedium.copy(color = candidate.colors.spadeInk),
-                        )
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(activeSkin.spacing.xxs),
+                        ) {
+                            val w = size.width
+                            val h = size.height
+                            val spade = Path().apply {
+                                moveTo(w * 0.50f, h * 0.08f)
+                                cubicTo(w * 0.88f, h * 0.42f, w * 0.94f, h * 0.68f, w * 0.72f, h * 0.76f)
+                                cubicTo(w * 0.60f, h * 0.80f, w * 0.54f, h * 0.72f, w * 0.53f, h * 0.67f)
+                                lineTo(w * 0.63f, h * 0.92f)
+                                lineTo(w * 0.37f, h * 0.92f)
+                                lineTo(w * 0.47f, h * 0.67f)
+                                cubicTo(w * 0.46f, h * 0.72f, w * 0.40f, h * 0.80f, w * 0.28f, h * 0.76f)
+                                cubicTo(w * 0.06f, h * 0.68f, w * 0.12f, h * 0.42f, w * 0.50f, h * 0.08f)
+                                close()
+                            }
+                            drawPath(path = spade, color = candidate.colors.spadeInk)
+                        }
                     }
                     BasicText(
                         text = candidate.displayName,
-                        style = activeSkin.typography.labelMedium.copy(color = activeSkin.colors.textPrimary),
+                        style = activeSkin.typography.labelMedium.copy(
+                            color = activeSkin.colors.textPrimary,
+                            fontFamily = activeSkin.typography.monoFamily,
+                        ),
                         maxLines = 1,
                     )
                 }

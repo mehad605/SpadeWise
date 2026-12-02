@@ -16,7 +16,7 @@ import kotlin.math.abs
 internal object EndgameSolver {
     private const val SUIT_MASK: Long = 0x1FFFL
     private const val RANKS_PER_SUIT: Int = 13
-    private const val MAX_SOLVER_NODES: Int = 128
+    private const val MAX_SOLVER_NODES: Int = 1536
 
     private class SearchContext(
         val ruleSet: RuleSet,
@@ -27,6 +27,7 @@ internal object EndgameSolver {
         val worldSeed: Long,
     ) {
         var nodesVisited: Int = 0
+        val transTable: HashMap<Long, Int> = HashMap(256)
     }
 
     private class Cursor(
@@ -148,9 +149,13 @@ internal object EndgameSolver {
                         rng = DeterministicRng(ctx.worldSeed xor cur.remMask),
                     )
                 }
+                val stateKey = stateHash(cur, ctx.focusSeat)
+                ctx.transTable[stateKey]?.let { return it }
                 val othersMask = cur.remMask and myHand.inv()
                 val reduced = pruneEquivalentCards(legal, othersMask, cur.leadSuit, cur.winCard)
-                return branchFocusSeat(ctx, cur, reduced)
+                val result = branchFocusSeat(ctx, cur, reduced)
+                ctx.transTable[stateKey] = result
+                return result
             }
 
             val chosenCard = if (isSingleMove) {
@@ -195,6 +200,15 @@ internal object EndgameSolver {
             m = m and (m - 1L)
         }
         return bestTricks
+    }
+
+    private fun stateHash(cur: Cursor, focusSeat: Int): Long {
+        var h = cur.remMask * -7046029254386353131L
+        h = (h xor cur.seat.toLong()) * 0x517CC1B727220A95L
+        h = (h xor (cur.leadSuit + 2).toLong()) * 0x2545F4914F6CDD1DL
+        h = (h xor (cur.winCard + 2).toLong()) * 0x517CC1B727220A95L
+        h = h xor cur.tricksWon[focusSeat].toLong()
+        return h xor (h ushr 31)
     }
 
     private fun isBetterOutcome(score: Double, tricks: Int, bestScore: Double, bestTricks: Int, myCall: Int): Boolean {

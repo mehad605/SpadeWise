@@ -128,7 +128,7 @@ data class UiStrings(
     val levelExplainNew: String = "Explain New",
     val levelTableMath: String = "Table Math",
     val cheatCardBtn: String = "Table Cheat Card",
-    val workedExampleBtn: String = "Why A♥ is 1 in 52",
+    val workedExampleBtn: String = "Why Ace of Hearts is 1 in 52",
     val hideWorkedExampleBtn: String = "Hide 1 in 52 example",
     val editRulesBtn: String = "Edit Rules",
     val reshuffleBtn: String = "Reshuffle Remaining",
@@ -155,6 +155,11 @@ data class UiStrings(
         "Quiz Mode active — pick your call or card first. Coach reveals its comparison right after your move.",
     val hideCoachBtn: String = "Hide Coach",
     val showCoachBtn: String = "Show Coach",
+    val menuBtn: String = "Menu",
+    val aiStrengthTitle: String = "Opponent strength",
+    val aiCasual: String = "Casual",
+    val aiClub: String = "Club",
+    val aiStrong: String = "Strong",
 ) {
     /** Converts ASCII numerals to Bengali numerals (`০-৯`) while keeping card labels like `8♠` / `10♣` intact. */
     fun digits(text: String): String {
@@ -199,6 +204,12 @@ data class UiStrings(
         LearningMode.QUIZ -> modeQuizDesc
     }
 
+    fun aiDifficultyLabel(difficulty: AiDifficulty): String = when (difficulty) {
+        AiDifficulty.CASUAL -> aiCasual
+        AiDifficulty.CLUB -> aiClub
+        AiDifficulty.STRONG -> aiStrong
+    }
+
     fun reviewFilterLabel(filter: ReviewFilter): String = when (filter) {
         ReviewFilter.ALL -> filterAll
         ReviewFilter.BLUNDERS -> filterBlunders
@@ -224,9 +235,9 @@ data class UiStrings(
             if (bn) "+${rules.overTolerance} সীমা" else "+${rules.overTolerance} Extra Limit"
         }
         val raw = if (bn) {
-            "${rules.playerCount} জন · $len · $tol"
+            "${rules.playerCount} জন | $len | $tol"
         } else {
-            "${rules.playerCount} Players · $len · $tol"
+            "${rules.playerCount} Players | $len | $tol"
         }
         return digits(raw)
     }
@@ -256,8 +267,8 @@ object UiStringsCatalog {
         presetClassic = "Classic 4P",
         presetQuick = "Quick 3 Rd",
         presetStrict = "Strict Exact",
-        customizeRulesShow = "Customize seats & rules ▾",
-        customizeRulesHide = "Hide custom settings ▴",
+        customizeRulesShow = "Customize seats & rules +",
+        customizeRulesHide = "Hide custom settings -",
         seatsAndRoles = "Players & seats",
         rulesAndScoring = "Rules & scoring",
         displayAndAccess = "Display & comfort",
@@ -330,8 +341,8 @@ object UiStringsCatalog {
         quickTakeaway = "Simple takeaway",
         bestCardsHeading = "Best cards to play",
         compareCallsHeading = "Compare calls",
-        showMathBtn = "Show detailed math & odds ▾",
-        hideMathBtn = "Hide detailed math ▴",
+        showMathBtn = "Show detailed math & odds +",
+        hideMathBtn = "Hide detailed math -",
         colCard = "Card",
         colAvgScore = "Avg pts",
         colDiff = "Diff",
@@ -351,6 +362,6 @@ object UiStringsCatalog {
         mistakesStat = "Mistakes",
         ptsCostStat = "Pts cost",
         waitingBid = "—",
-        tapForWhyHint = "Why? ›",
+        tapForWhyHint = "Why? >",
     )
 }

@@ -94,8 +94,8 @@ internal fun OpponentSeatChip(
     val won = gs.tricksWon[seat]
     val roleTag = when (mode) {
         SeatControlMode.AI_OPPONENT -> ""
-        SeatControlMode.TUTOR_PLAYS -> " · ${str.roleTutor}"
-        SeatControlMode.HUMAN -> " · ${str.roleHuman}"
+        SeatControlMode.TUTOR_PLAYS -> " | ${str.roleTutor}"
+        SeatControlMode.HUMAN -> " | ${str.roleHuman}"
     }
     val bg by animateColorAsState(
         targetValue = if (isTurn) skin.colors.accentMuted else skin.colors.surfaceRaised,

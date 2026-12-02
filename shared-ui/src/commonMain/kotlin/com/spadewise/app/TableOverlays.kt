@@ -242,8 +242,8 @@ internal fun ScoreboardOverlay(
                 )
                 val callStr = gs.calls[seat]?.toString() ?: str.waitingBid
                 val scoreRow = str.digits(
-                    "${str.callWord} $callStr · " +
-                        "${str.wonWord} ${gs.tricksWon[seat]} · ${str.totalWord} ${gs.cumulativeScores[seat]}",
+                    "${str.callWord} $callStr | " +
+                        "${str.wonWord} ${gs.tricksWon[seat]} | ${str.totalWord} ${gs.cumulativeScores[seat]}",
                 )
                 BasicText(
                     text = scoreRow,

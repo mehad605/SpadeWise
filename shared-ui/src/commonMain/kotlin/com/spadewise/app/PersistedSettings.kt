@@ -13,6 +13,7 @@ data class PersistedSettings(
     val reduceMotion: Boolean = false,
     val locale: ExplanationLocale = ExplanationLocale.EN,
     val explanationLevel: ExplanationLevel = ExplanationLevel.QUICK,
+    val aiDifficulty: AiDifficulty = AiDifficulty.CLUB,
     val matchHistory: List<MatchRecord> = emptyList(),
 )
 
@@ -26,6 +27,7 @@ interface PreferencesRepository {
     suspend fun saveReduceMotion(enabled: Boolean)
     suspend fun saveLocale(locale: ExplanationLocale)
     suspend fun saveExplanationLevel(level: ExplanationLevel) {}
+    suspend fun saveAiDifficulty(difficulty: AiDifficulty) {}
     suspend fun saveHistory(records: List<MatchRecord>)
 
     companion object {

@@ -175,7 +175,7 @@ private fun ReviewMoveCard(
         ) {
             val moveLabel = if (review.trickNumber == 0) str.callWord else "${str.trickLabel} ${review.trickNumber}"
             SpadePillBadge(
-                text = str.digits("${str.roundLabel} ${review.roundNumber} · $moveLabel"),
+                text = str.digits("${str.roundLabel} ${review.roundNumber} | $moveLabel"),
                 containerColor = skin.colors.surfaceInset,
                 contentColor = statusColor,
             )

@@ -93,7 +93,8 @@ class NewSkinsAndWideLayoutTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("wide_coach_side_panel").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("btn_why_tutor").performClick()
+        assertTrue(composeRule.onAllNodesWithTag("btn_why_tutor").fetchSemanticsNodes().isEmpty())
+        composeRule.onNodeWithTag("btn_collapse_wide_coach").performClick()
         composeRule.waitForIdle()
         assertTrue(composeRule.onAllNodesWithTag("wide_coach_side_panel").fetchSemanticsNodes().isEmpty())
 

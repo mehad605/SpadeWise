@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -80,12 +80,15 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                 .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm)
                 .then(focusModifier)
 
-            ProceduralTableSurface(modifier = Modifier.fillMaxSize(), skin = skin)
-
             if (isWideLayout) {
                 val leftSide = skin.coachPanelPlacement == CoachPanelPlacement.LEFT_SIDECAR
                 Row(
-                    modifier = contentModifier,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(skin.colors.surfaceBase)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(horizontal = skin.spacing.md, vertical = skin.spacing.sm)
+                        .then(focusModifier),
                     horizontalArrangement = Arrangement.spacedBy(skin.spacing.md),
                 ) {
                     if (leftSide && wideCoachOpen) {
@@ -96,21 +99,26 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                             onCollapse = { wideCoachOpen = false },
                         )
                     }
-                    TablePrimaryColumn(
-                        state = state,
-                        gs = gs,
-                        userSeat = userSeat,
-                        names = names,
-                        str = str,
-                        isWideLayout = true,
-                        wideCoachOpen = wideCoachOpen,
-                        onToggleCoach = { wideCoachOpen = !wideCoachOpen },
-                        onOpenCoach = { wideCoachOpen = true },
-                        onIntent = onIntent,
+                    Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
-                    )
+                    ) {
+                        ProceduralTableSurface(modifier = Modifier.fillMaxSize(), skin = skin)
+                        TablePrimaryColumn(
+                            state = state,
+                            gs = gs,
+                            userSeat = userSeat,
+                            names = names,
+                            str = str,
+                            isWideLayout = true,
+                            wideCoachOpen = wideCoachOpen,
+                            onToggleCoach = { wideCoachOpen = !wideCoachOpen },
+                            onOpenCoach = { wideCoachOpen = true },
+                            onIntent = onIntent,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     if (!leftSide && wideCoachOpen) {
                         WideCoachSidePanel(
                             state = state,
@@ -121,6 +129,7 @@ fun TableScreen(state: AppUiState, onIntent: (AppIntent) -> Unit, modifier: Modi
                     }
                 }
             } else {
+                ProceduralTableSurface(modifier = Modifier.fillMaxSize(), skin = skin)
                 TablePrimaryColumn(
                     state = state,
                     gs = gs,
@@ -229,12 +238,12 @@ private fun RuleStatusBanners(state: AppUiState, gs: GameState, str: UiStrings, 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    BasicText(
+                    BilingualText(
                         text = "${str.rulesChangedTitle} ($timingTag)" +
-                            if (banner.adviceChanged) " · ${str.adviceUpdatedBadge}" else "",
+                            if (banner.adviceChanged) " | ${str.adviceUpdatedBadge}" else "",
                         style = skin.typography.labelMedium.copy(color = skin.colors.accentPrimary),
                     )
-                    BasicText(
+                    BilingualText(
                         text = str.digits(banner.explanation.headline),
                         style = skin.typography.bodySecondary.copy(color = skin.colors.textPrimary),
                         maxLines = 2,
@@ -287,13 +296,13 @@ private fun TableTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SpadeSecondaryButton(
-                text = "‹ ${str.setupBtn}",
+                text = "< ${str.setupBtn}",
                 onClick = { onIntent(AppIntent.ReturnToSetup) },
                 tag = "btn_back_setup",
             )
-            BasicText(
+            BilingualText(
                 text = str.digits(
-                    "${str.roundLabel} ${gs.roundNumber} · " +
+                    "${str.roundLabel} ${gs.roundNumber} | " +
                         "${str.trickLabel} ${gs.currentTrick.trickNumber}/${gs.ruleSet.handSize}",
                 ),
                 style = skin.typography.tabularValue.copy(color = skin.colors.textPrimary),
@@ -301,14 +310,16 @@ private fun TableTopBar(
                 modifier = Modifier.testTag("table_round_status"),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(skin.spacing.xs)) {
-                SpadePrimaryButton(
-                    text = coachBtnText,
-                    onClick = onToggleCoach,
-                    reduceMotion = state.reduceMotion,
-                    tag = "btn_why_tutor",
-                )
+                if (!(isWideLayout && wideCoachOpen)) {
+                    SpadePrimaryButton(
+                        text = coachBtnText,
+                        onClick = onToggleCoach,
+                        reduceMotion = state.reduceMotion,
+                        tag = "btn_why_tutor",
+                    )
+                }
                 SpadeSecondaryButton(
-                    text = "Menu",
+                    text = str.menuBtn,
                     onClick = { onIntent(AppIntent.ToggleTableMenu) },
                     highlighted = state.showTableMenu,
                     tag = "btn_table_menu",
@@ -375,10 +386,10 @@ private fun PlayerHandSection(
         verticalArrangement = Arrangement.spacedBy(skin.spacing.xs),
     ) {
         val statusLine = str.digits(
-            "${state.playerNames[userSeat]} · ${str.callWord} $myCallText · " +
-                "${str.wonWord} ${gs.tricksWon[userSeat]} · ${str.scoreWord} ${gs.cumulativeScores[userSeat]}",
+            "${state.playerNames[userSeat]} | ${str.callWord} $myCallText | " +
+                "${str.wonWord} ${gs.tricksWon[userSeat]} | ${str.scoreWord} ${gs.cumulativeScores[userSeat]}",
         )
-        BasicText(
+        BilingualText(
             text = statusLine,
             style = skin.typography.tabularValue.copy(color = skin.colors.textPrimary),
             maxLines = 1,
@@ -408,7 +419,7 @@ private fun PlayerHandSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BasicText(
+                    BilingualText(
                         text = str.digits(exp.compactSummary),
                         style = skin.typography.labelSmall.copy(color = skin.colors.textPrimary),
                         maxLines = 1,
@@ -417,7 +428,7 @@ private fun PlayerHandSection(
                             .weight(1f)
                             .padding(end = skin.spacing.sm),
                     )
-                    BasicText(
+                    BilingualText(
                         text = str.tapForWhyHint,
                         style = skin.typography.labelSmall.copy(color = skin.colors.accentPrimary),
                         maxLines = 1,

@@ -355,7 +355,7 @@ internal fun RecentMatchesPanel(history: List<MatchRecord>, str: UiStrings) {
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 BasicText(
-                    text = "${rec.playerCount}P · ${rec.roundsPlayed} ${str.roundLabel} · #${rec.seed}",
+                    text = "${rec.playerCount}P | ${rec.roundsPlayed} ${str.roundLabel} | #${rec.seed}",
                     style = skin.typography.labelSmall.copy(color = skin.colors.textSecondary),
                 )
                 BasicText(
